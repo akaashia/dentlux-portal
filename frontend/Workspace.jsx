@@ -211,12 +211,6 @@ export default function Workspace({ catalog, user, onBack, onLogout, locale, set
             </Button>
           </div>
         </header>
-        {catalog.demo && (
-          <div className="workspace-demo">
-            <span className="demo-dot" />
-            {t.demo} · {t.demoText}
-          </div>
-        )}
         {dateTabs && (
           <div className="date-toolbar">
             <label>
@@ -549,7 +543,7 @@ export default function Workspace({ catalog, user, onBack, onLogout, locale, set
               </div>
               <div>
                 <dt>{t.mode}</dt>
-                <dd>{data.demo ? t.demo : t.liveMode}</dd>
+                <dd>{data.demo ? t.localMode : t.liveMode}</dd>
               </div>
             </dl>
           </section>

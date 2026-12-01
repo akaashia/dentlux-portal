@@ -193,7 +193,7 @@ export function PhoneAuth({ user, onUser, initialPhone = '', demo, onComplete })
           />
           {demo && challenge.demoCode && (
             <p className="demo-code">
-              {t.demoCode}: <strong data-testid="demo-code">{challenge.demoCode}</strong>
+              {t.codeOnScreen}: <strong data-testid="demo-code">{challenge.demoCode}</strong>
             </p>
           )}
           <button

@@ -15,6 +15,17 @@ test('patient books, receptionist sees it and can change and undo status', async
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Ваша улыбка. Наша забота.' })).toBeVisible();
+  await expect(page.getByText('Демонстрационная версия', { exact: true })).toHaveCount(0);
+  const contacts = page.locator('#contacts');
+  await expect(contacts.getByText('Ориентир', { exact: true })).toBeVisible();
+  await expect(contacts.locator('iframe')).toHaveAttribute(
+    'src',
+    /marker=51\.113983%2C71\.434588$/,
+  );
+  await expect(contacts.getByRole('link', { name: 'Открыть карту' })).toHaveAttribute(
+    'href',
+    /mlat=51\.113983&mlon=71\.434588/,
+  );
   mkdirSync('.work/screenshots', { recursive: true });
   await page.screenshot({ path: '.work/screenshots/desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Записаться на приём', exact: true }).first().click();
@@ -25,9 +36,9 @@ test('patient books, receptionist sees it and can change and undo status', async
   await dialog.getByRole('button', { name: '10:00', exact: true }).click();
   await dialog.getByRole('button', { name: 'Продолжить', exact: true }).click();
   await dialog.getByLabel('Номер телефона').fill('+77005555555');
-  await dialog.getByRole('button', { name: 'Получить SMS-код' }).click();
+  await dialog.getByRole('button', { name: 'Получить код' }).click();
   const code = await dialog.getByTestId('demo-code').textContent();
-  await dialog.getByLabel('Код из SMS').fill(code);
+  await dialog.getByLabel('Код подтверждения').fill(code);
   await dialog.getByRole('button', { name: 'Подтвердить номер' }).click();
   await expect(dialog.getByText('Номер подтверждён')).toBeVisible();
   await dialog.getByLabel('Ваше имя и фамилия').fill('Демо Тест Пациент');
@@ -40,6 +51,7 @@ test('patient books, receptionist sees it and can change and undo status', async
   const calendar = await downloadPromise;
   expect(calendar.suggestedFilename()).toBe(`${reference}.ics`);
   const contents = await readFile(await calendar.path(), 'utf8');
+  expect(contents).not.toContain('LOCATION:');
   const utcDate = bookingDate.replaceAll('-', '');
   expect(contents.split('\r\n')).toEqual(
     expect.arrayContaining([
@@ -58,8 +70,10 @@ test('patient books, receptionist sees it and can change and undo status', async
   await page.getByRole('button', { name: 'Выйти', exact: true }).click();
   await page.getByRole('button', { name: 'Сотрудникам' }).click();
   await page.getByRole('button', { name: 'Регистратор' }).click();
-  await page.getByRole('button', { name: 'Получить SMS-код' }).click();
-  await page.getByLabel('Код из SMS').fill(await page.getByTestId('demo-code').textContent());
+  await page.getByRole('button', { name: 'Получить код' }).click();
+  await page
+    .getByLabel('Код подтверждения')
+    .fill(await page.getByTestId('demo-code').textContent());
   await page.getByRole('button', { name: 'Подтвердить номер' }).click();
   await expect(page.getByRole('heading', { name: 'Обзор дня', exact: true })).toBeVisible();
   await page.locator('.date-toolbar input').fill(bookingDate);
@@ -118,8 +132,10 @@ test('patient books, receptionist sees it and can change and undo status', async
   await page.getByRole('button', { name: 'Выйти', exact: true }).click();
   await page.getByRole('button', { name: 'Сотрудникам' }).click();
   await page.getByRole('button', { name: /^Юрист/ }).click();
-  await page.getByRole('button', { name: 'Получить SMS-код' }).click();
-  await page.getByLabel('Код из SMS').fill(await page.getByTestId('demo-code').textContent());
+  await page.getByRole('button', { name: 'Получить код' }).click();
+  await page
+    .getByLabel('Код подтверждения')
+    .fill(await page.getByTestId('demo-code').textContent());
   await page.getByRole('button', { name: 'Подтвердить номер' }).click();
   await expect(page.getByRole('heading', { name: 'Журнал действий' })).toBeVisible();
   await expect(page.getByText('Демо Тест Пациент', { exact: true })).toHaveCount(0);

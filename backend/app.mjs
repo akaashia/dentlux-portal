@@ -66,7 +66,7 @@ export function createApp(db, config, onAvailabilityChange = () => {}) {
       'Referrer-Policy': 'same-origin',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
       'Content-Security-Policy':
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-src https://www.openstreetmap.org; frame-ancestors 'none'; form-action 'self'",
     });
     if (config.production) res.set('Strict-Transport-Security', 'max-age=31536000');
     if (req.path.startsWith('/api')) res.set('Cache-Control', 'no-store');

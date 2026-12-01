@@ -126,10 +126,12 @@ export default function Booking({
       <span className="muted">{t.total}</span>
       <strong className="price">{service.price.toLocaleString(locale)} ₸</strong>
       <p className="fine">{t.priceNote}</p>
-      <p className="summary-address">
-        <MapPin size={16} />
-        {t.bookingSubtitle}
-      </p>
+      {catalog.clinic.address?.[locale] && (
+        <p className="summary-address">
+          <MapPin size={16} />
+          {catalog.clinic.address[locale]}
+        </p>
+      )}
     </div>
   );
   if (booking)
@@ -156,7 +158,9 @@ export default function Booking({
         <div className="success-actions">
           <Button
             variant="secondary"
-            onClick={() => downloadCalendar(booking, service, doctor, locale)}
+            onClick={() =>
+              downloadCalendar(booking, service, doctor, locale, catalog.clinic.address?.[locale])
+            }
           >
             <Download size={17} />
             {t.calendar}
@@ -284,7 +288,6 @@ export default function Booking({
                       maxLength={100}
                       required
                       autoComplete="name"
-                      placeholder={t.namePlaceholder}
                     />
                     <label className="checkbox">
                       <input
@@ -306,7 +309,7 @@ export default function Booking({
                         checked={notify}
                         onChange={(e) => setNotify(e.target.checked)}
                       />
-                      <span>{t.notify}</span>
+                      <span>{catalog.demo ? t.notificationPreference : t.notify}</span>
                     </label>
                   </form>
                 </>

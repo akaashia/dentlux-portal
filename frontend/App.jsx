@@ -7,6 +7,8 @@ import {
   CalendarDays,
   MapPin,
   Clock3,
+  Phone,
+  Mail,
   Menu,
   X,
   Sparkles,
@@ -51,6 +53,32 @@ const serviceIcons = {
   shield: ShieldCheck,
   heart: Heart,
 };
+
+function AreaMap({ location, locale, t }) {
+  const { latitude, longitude, address } = location;
+  const query = new URLSearchParams({
+    bbox: [longitude - 0.006, latitude - 0.0025, longitude + 0.006, latitude + 0.0025].join(','),
+    layer: 'mapnik',
+    marker: `${latitude},${longitude}`,
+  });
+  return (
+    <div className="contact-map">
+      <iframe
+        src={`https://www.openstreetmap.org/export/embed.html?${query}`}
+        title={`${t.mapTitle} — ${address[locale]}`}
+        loading="lazy"
+      />
+      <a
+        href={`https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t.mapLink}
+        <ArrowUpRight size={16} />
+      </a>
+    </div>
+  );
+}
 
 export default function App() {
   const [locale, setLocale] = useState(() => localStorage.getItem('dentlux-locale') || 'ru');
@@ -150,13 +178,6 @@ export default function App() {
         />
       ) : (
         <>
-          {catalog?.demo && (
-            <div className="demo-banner">
-              <span className="demo-dot" />
-              <strong>{t.demo}</strong>
-              <span>{t.demoText}</span>
-            </div>
-          )}
           <header className="site-header">
             <div className="container header-inner">
               <Logo />
@@ -463,44 +484,37 @@ export default function App() {
                   <div>
                     <p className="eyebrow">DENTLUX · ASTANA</p>
                     <h2>{t.addressTitle}</h2>
-                    <p className="contact-intro">{t.contactText}</p>
                     <div className="contact-row">
                       <MapPin size={23} />
                       <div>
-                        <span>{t.addressLabel}</span>
-                        <strong>{catalog.clinic.address[safeLocale]}</strong>
+                        <span>{t.locationReference}</span>
+                        <strong>{catalog.clinic.locationReference.address[safeLocale]}</strong>
                       </div>
                     </div>
                     <div className="contact-row">
                       <Clock3 size={23} />
                       <div>
                         <span>{t.hours}</span>
-                        <strong>{t.hoursValue}</strong>
+                        <strong>{catalog.clinic.hours[safeLocale]}</strong>
                         <small>{t.break}</small>
                       </div>
                     </div>
-                    <p className="fine">{catalog.demo ? t.demoContact : t.phoneUnset}</p>
-                  </div>
-                  <div className="map-illustration">
-                    <div className="map-grid" />
-                    <div className="map-park" />
-                    <span className="map-street">МӘҢГІЛІК ЕЛ</span>
-                    <div className="map-marker">
-                      <span>
-                        <MapPin size={29} />
-                      </span>
-                      <strong>DentLux</strong>
-                      <small>26</small>
+                    <div className="contact-row">
+                      <Phone size={23} />
+                      <div>
+                        <span>{t.phone}</span>
+                        <strong>{catalog.clinic.contactPhone}</strong>
+                      </div>
                     </div>
-                    <a
-                      href="https://www.google.com/maps/search/?api=1&query=Astana+Mangilik+El+26"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {t.mapLink}
-                      <ArrowUpRight size={16} />
-                    </a>
+                    <div className="contact-row">
+                      <Mail size={23} />
+                      <div>
+                        <span>{t.contactEmail}</span>
+                        <strong>{catalog.clinic.contactEmail}</strong>
+                      </div>
+                    </div>
                   </div>
+                  <AreaMap location={catalog.clinic.locationReference} locale={safeLocale} t={t} />
                 </section>
               </>
             )}
@@ -576,7 +590,7 @@ export default function App() {
           )}
           {catalog?.demo && !user && (
             <div className="demo-accounts">
-              <p>{t.demoAccounts}</p>
+              <p>{t.quickAccess}</p>
               {[
                 ['receptionist', '01'],
                 ['doctor', '02'],
