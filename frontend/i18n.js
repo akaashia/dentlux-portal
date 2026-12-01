@@ -113,6 +113,8 @@ export const messages = {
     done: 'Отлично',
     successNotify:
       'Подтверждение и напоминание подготовлены. В демо-режиме сообщения не отправляются.',
+    successNotifyTelegramDemo:
+      'Подключите Telegram, чтобы получить подтверждение и напоминание о приёме. SMS здесь имитируются.',
     successNoNotify: 'Уведомления отключены. Сохраните приём в календаре.',
     notificationOff: 'Отключить уведомления',
     notificationDisabled: 'Уведомления отключены',
@@ -337,6 +339,8 @@ export const messages = {
     calendar: 'Күнтізбеге қосу',
     done: 'Тамаша',
     successNotify: 'Растау мен еске салғыш дайындалды. Демо режимде хабарлама жіберілмейді.',
+    successNotifyTelegramDemo:
+      'Растау мен еске салғыш алу үшін Telegram қосыңыз. Бұл жерде SMS имитацияланады.',
     successNoNotify: 'Хабарламалар өшірілген. Қабылдауды күнтізбеге сақтаңыз.',
     notificationOff: 'Хабарламаларды өшіру',
     notificationDisabled: 'Хабарламалар өшірілді',

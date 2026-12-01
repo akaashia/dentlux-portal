@@ -145,7 +145,13 @@ export default function Booking({
           <strong>{booking.reference}</strong>
         </div>
         <p className="fine">
-          {notify ? (catalog.demo ? t.successNotify : t.notify) : t.successNoNotify}
+          {!notify
+            ? t.successNoNotify
+            : catalog.demo
+              ? catalog.telegramAvailable
+                ? t.successNotifyTelegramDemo
+                : t.successNotify
+              : t.notify}
         </p>
         <div className="success-actions">
           <Button

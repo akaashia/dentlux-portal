@@ -108,7 +108,21 @@ test('patient books, receptionist sees it and can change and undo status', async
     'http://127.0.0.1:3101/api/staff/bookings?date=' + bookingDate,
   );
   expect(response.status()).toBe(401);
+  const legacyResponse = await anon.request.get(
+    'http://127.0.0.1:3101/api/panel/bookings?date=' + bookingDate,
+  );
+  expect(legacyResponse.status()).toBe(404);
+  expect(await legacyResponse.text()).not.toContain('Демо Тест Пациент');
   await anon.close();
+
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await page.getByRole('button', { name: 'Сотрудникам' }).click();
+  await page.getByRole('button', { name: /^Юрист/ }).click();
+  await page.getByRole('button', { name: 'Получить SMS-код' }).click();
+  await page.getByLabel('Код из SMS').fill(await page.getByTestId('demo-code').textContent());
+  await page.getByRole('button', { name: 'Подтвердить номер' }).click();
+  await expect(page.getByRole('heading', { name: 'Журнал действий' })).toBeVisible();
+  await expect(page.getByText('Демо Тест Пациент', { exact: true })).toHaveCount(0);
 });
 test('Kazakh localization, mobile layout, empty day and keyboard dialog close', async ({
   page,
@@ -130,6 +144,8 @@ test('Kazakh localization, mobile layout, empty day and keyboard dialog close', 
   await expect(
     dialog.getByRole('heading', { name: 'Бұл күні бос уақыт жоқ. Басқа күнді таңдаңыз.' }),
   ).toBeVisible();
+  await dialog.getByLabel('Басқа күн').fill(bookingDate);
+  await expect(dialog.getByRole('button', { name: '11:30', exact: true })).toBeVisible();
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
