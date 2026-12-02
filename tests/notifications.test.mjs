@@ -106,6 +106,8 @@ test('a loopback demo can use the Telegram Bot API while SMS remains simulated',
     if (url.endsWith('/getMe'))
       return Response.json({ ok: true, result: { is_bot: true, username: 'DentLuxExampleBot' } });
     if (url.endsWith('/getUpdates')) return Response.json({ ok: true, result: updates });
+    if (url.endsWith('/setMyCommands') || url.endsWith('/setChatMenuButton'))
+      return Response.json({ ok: true, result: true });
     assert.ok(url.endsWith('/sendMessage'));
     messages.push(JSON.parse(options.body));
     return Response.json({ ok: true, result: { message_id: messages.length } });
@@ -118,7 +120,10 @@ test('a loopback demo can use the Telegram Bot API while SMS remains simulated',
   const code = link.searchParams.get('start');
   updates.push(
     { update_id: 1, message: { chat: { id: -100, type: 'group' }, text: `/start ${code}` } },
-    { update_id: 2, message: { chat: { id: 123, type: 'private' }, text: `/start ${code}` } },
+    {
+      update_id: 2,
+      message: { chat: { id: 123, type: 'private' }, from: { id: 123 }, text: `/start ${code}` },
+    },
   );
   const stop = startWorkers(f.db, f.config, f.crypto);
   await stop();

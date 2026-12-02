@@ -1,17 +1,19 @@
 import { randomBytes } from 'node:crypto';
-import { audit, enqueueNotifications, HttpError, localDate } from './booking.mjs';
+import { audit, HttpError } from './booking.mjs';
 import { handleTelegramOtp } from './telegram-otp.mjs';
+import { botCommands, handleBotMenu, mainKeyboard } from './telegram-menu.mjs';
+import { telegramChatHash } from './telegram-login.mjs';
+import { enableTelegram } from './telegram-preferences.mjs';
+import { createLimiter } from './rate-limit.mjs';
 
 const telegramMessages = {
   ru: {
     linked: 'Уведомления DentLux подключены.',
     expired: 'Ссылка устарела. Откройте новую ссылку на сайте DentLux.',
-    help: 'Чтобы получать уведомления, запишитесь на сайте DentLux и выберите Telegram на экране подтверждения.',
   },
   kk: {
     linked: 'DentLux хабарламалары қосылды.',
     expired: 'Сілтеменің мерзімі бітті. DentLux сайтында жаңа сілтеме алыңыз.',
-    help: 'Хабарлама алу үшін DentLux сайтында жазылып, растау экранында Telegram таңдаңыз.',
   },
 };
 
@@ -37,7 +39,8 @@ async function telegramRequest(config, method, payload = {}) {
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(5000),
   });
-  if (!response.ok) throw new Error('TELEGRAM_UNAVAILABLE');
+  if (!response.ok)
+    throw Object.assign(new Error('TELEGRAM_UNAVAILABLE'), { telegramStatus: response.status });
   const data = await response.json();
   if (!data?.ok) throw new Error('TELEGRAM_UNAVAILABLE');
   return data.result;
@@ -55,7 +58,7 @@ export async function telegramStartUrl(config, payload) {
     const bot = await telegramRequest(config, 'getMe');
     if (!bot?.is_bot || !/^[A-Za-z0-9_]{5,32}$/.test(bot.username || ''))
       throw new Error('Invalid bot username');
-    return `https://t.me/${bot.username}?start=${payload}`;
+    return `https://t.me/${bot.username}` + (payload ? `?start=${payload}` : '');
   } catch {
     throw new HttpError(503, 'TELEGRAM_UNAVAILABLE');
   }
@@ -141,53 +144,62 @@ export async function linkTelegramAccount(db, crypto, rawToken, chatId) {
       [crypto.hash(rawToken), new Date().toISOString()],
     );
     if (!token) return false;
-    await tx.query(
-      'INSERT INTO telegram_links(user_id,chat_id_enc) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET chat_id_enc=$2',
-      [token.user_id, crypto.encrypt(chatId)],
-    );
-    const bookings = await tx.query(
-      "SELECT * FROM bookings WHERE patient_id=$1 AND date>=$2 AND status='scheduled' AND notify=1",
-      [token.user_id, localDate()],
-    );
-    for (const booking of bookings)
-      if (+new Date(`${booking.date}T${booking.time}:00+05:00`) > Date.now())
-        await enqueueNotifications(tx, booking);
-    await audit(tx, token.user_id, 'telegram.linked', token.user_id);
+    await enableTelegram(tx, crypto, token.user_id, chatId);
     return true;
   });
 }
 
-async function handleTelegramMessage(db, config, crypto, message) {
-  if (
-    config.telegramOtp &&
-    (await handleTelegramOtp(db, crypto, message, (...args) => sendTelegram(config, ...args)))
-  )
-    return;
-  if (message?.chat?.type !== 'private' || typeof message.text !== 'string') return;
-  const [command, code, extra] = message.text.trim().split(/\s+/);
-  if (!['/start', '/help'].includes(command)) return;
-  const chatId = message.chat.id;
-  const messages = message.from?.language_code?.startsWith('kk')
-    ? telegramMessages.kk
-    : telegramMessages.ru;
-  let reply = `${messages.help}\n${config.publicUrl}`;
-
-  if (command === '/start' && !extra && /^[a-f0-9]{48}$/.test(code || '')) {
-    const linked = await linkTelegramAccount(db, crypto, code, chatId);
-    reply = linked ? messages.linked : messages.expired;
+export async function handleTelegramUpdate(db, config, crypto, update, call, limit) {
+  const m = update.message;
+  if (m?.chat?.type === 'private' && Number.isSafeInteger(m.chat.id) && m.from?.id === m.chat.id) {
+    const locale = m.from.language_code?.startsWith('kk') ? 'kk' : 'ru';
+    const hash = telegramChatHash(crypto, m.chat.id);
+    const legacy = /^\/start otp_[a-f0-9]{48}$/.test(m.text || '');
+    if (legacy) await db.query('DELETE FROM telegram_contact_prompts WHERE chat_hash=$1', [hash]);
+    if (config.telegramOtp && (legacy || m.contact)) {
+      const [menuPrompt] = m.contact
+        ? await db.query(
+            'SELECT action FROM telegram_contact_prompts WHERE chat_hash=$1 AND expires_at>$2',
+            [hash, new Date().toISOString()],
+          )
+        : [];
+      if (
+        !menuPrompt &&
+        (await handleTelegramOtp(db, crypto, m, (chat_id, text, reply_markup) =>
+          call('sendMessage', {
+            chat_id,
+            text,
+            reply_markup: reply_markup?.remove_keyboard
+              ? mainKeyboard(locale, config.telegramOtp)
+              : reply_markup,
+          }),
+        ))
+      )
+        return;
+    }
+    const token = /^\/start ([a-f0-9]{48})$/.exec(m.text || '')?.[1];
+    if (token) {
+      const linked = await linkTelegramAccount(db, crypto, token, m.chat.id);
+      const t = telegramMessages[locale];
+      await call('sendMessage', {
+        chat_id: m.chat.id,
+        text: linked ? t.linked : t.expired,
+        reply_markup: mainKeyboard(locale, config.telegramOtp),
+      });
+      return;
+    }
   }
-
-  try {
-    await sendTelegram(config, chatId, reply);
-  } catch {
-    console.error('Could not send a Telegram reply');
-  }
+  await handleBotMenu(db, config, crypto, update, call, limit);
 }
 
 export function startWorkers(db, config, crypto) {
   let running = false,
     stopped = false,
     offset = 0;
+  const limit = createLimiter();
+  const call = (method, payload) => telegramRequest(config, method, payload);
+  let menuConfigured = false,
+    nextMenuAttempt = 0;
   const tick = async () => {
     if (running || stopped) return;
     running = true;
@@ -198,14 +210,39 @@ export function startWorkers(db, config, crypto) {
         new Date(Date.now() - 86400000).toISOString(),
       ]);
       await db.query('DELETE FROM telegram_tokens WHERE expires_at<$1', [new Date().toISOString()]);
+      await db.query('DELETE FROM telegram_login_requests WHERE expires_at<$1', [
+        new Date().toISOString(),
+      ]);
+      await db.query('DELETE FROM telegram_contact_prompts WHERE expires_at<$1', [
+        new Date().toISOString(),
+      ]);
       if (config.telegramToken) {
+        if (!menuConfigured && Date.now() >= nextMenuAttempt) {
+          nextMenuAttempt = Date.now() + 60000;
+          try {
+            for (const language of ['ru', 'kk'])
+              await call('setMyCommands', {
+                scope: { type: 'all_private_chats' },
+                ...(language === 'kk' ? { language_code: 'kk' } : {}),
+                commands: botCommands(language, config.telegramOtp),
+              });
+            await call('setChatMenuButton', { menu_button: { type: 'commands' } });
+            menuConfigured = true;
+          } catch {
+            console.error('Telegram menu setup failed; retrying in a minute');
+          }
+        }
         const updates = await telegramRequest(config, 'getUpdates', {
           offset,
           timeout: 0,
-          allowed_updates: ['message'],
+          allowed_updates: ['message', 'callback_query'],
         });
         for (const update of updates) {
-          await handleTelegramMessage(db, config, crypto, update.message);
+          try {
+            await handleTelegramUpdate(db, config, crypto, update, call, limit);
+          } catch (error) {
+            if (![400, 403].includes(error.telegramStatus)) throw error;
+          }
           offset = update.update_id + 1;
         }
       }
@@ -215,7 +252,7 @@ export function startWorkers(db, config, crypto) {
       running = false;
     }
   };
-  const timer = setInterval(tick, config.telegramOtp ? 3000 : 15000);
+  const timer = setInterval(tick, config.telegramToken ? 3000 : 15000);
   timer.unref();
   void tick();
   return async () => {

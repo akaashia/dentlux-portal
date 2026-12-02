@@ -8,12 +8,13 @@ import {
   Clock3,
   Download,
   ShieldCheck,
-  Send,
   Printer,
 } from 'lucide-react';
 import { useLocale } from './i18n';
 import { api, localDate, downloadCalendar } from './api';
 import { Dialog, Button, Avatar, DateSlots, PhoneAuth, ErrorMessage } from './components';
+import TelegramLogin from './TelegramLogin';
+import TelegramPreferences from './TelegramPreferences';
 
 export default function Booking({
   catalog,
@@ -39,8 +40,7 @@ export default function Booking({
     [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(null),
-    [booking, setBooking] = useState(null),
-    [telegramUrl, setTelegramUrl] = useState('');
+    [booking, setBooking] = useState(null);
   const service = catalog.services.find((s) => s.id === serviceId),
     doctor = catalog.doctors.find((d) => d.id === doctorId);
   function changeService(id) {
@@ -81,18 +81,6 @@ export default function Booking({
         body: { enabled: false },
       });
       setNotify(false);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function telegram() {
-    setBusy(true);
-    setError(null);
-    try {
-      const value = await api('/telegram/link', { method: 'POST', body: {} });
-      if (value.available) setTelegramUrl(value.url);
     } catch (e) {
       setError(e);
     } finally {
@@ -151,7 +139,7 @@ export default function Booking({
             ? t.successNoNotify
             : catalog.demo
               ? catalog.telegramAvailable
-                ? t.successNotifyTelegramDemo
+                ? t.notify
                 : t.successNotify
               : t.notify}
         </p>
@@ -175,20 +163,7 @@ export default function Booking({
             {t.notificationOff}
           </button>
         )}
-        {catalog.telegramAvailable && (
-          <Button variant="secondary" onClick={telegram} busy={busy}>
-            <Send size={16} />
-            {t.telegram}
-          </Button>
-        )}
-        {telegramUrl && (
-          <p>
-            <a href={telegramUrl} target="_blank" rel="noreferrer">
-              {t.telegram}
-            </a>
-            <span className="fine">{t.telegramInstructions}</span>
-          </p>
-        )}
+        {catalog.telegramAvailable && notify && <TelegramPreferences />}
         <ErrorMessage error={error} />
         <Button className="full" onClick={onClose}>
           {t.done}
@@ -277,12 +252,22 @@ export default function Booking({
                 </div>
               ) : (
                 <>
-                  <PhoneAuth
-                    user={user}
-                    onUser={onUser}
-                    demo={catalog.demo}
-                    telegram={catalog.telegramOtp}
-                  />
+                  {catalog.telegramOtp && !user ? (
+                    <>
+                      <TelegramLogin onUser={onUser} />
+                      <details className="phone-alternative">
+                        <summary>{t.loginByPhone}</summary>
+                        <PhoneAuth onUser={onUser} demo={catalog.demo} telegram />
+                      </details>
+                    </>
+                  ) : (
+                    <PhoneAuth
+                      user={user}
+                      onUser={onUser}
+                      demo={catalog.demo}
+                      telegram={catalog.telegramOtp}
+                    />
+                  )}
                   <form id="booking-details" onSubmit={submit} className="details-form">
                     <label htmlFor="patient-name">{t.name}</label>
                     <input

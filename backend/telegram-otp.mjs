@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { phoneSchema } from './booking.mjs';
+import { ownTelegramPhone } from './telegram-login.mjs';
 
 const text = {
   ru: {
@@ -69,17 +69,8 @@ export async function handleTelegramOtp(db, crypto, message, send) {
   }
 
   const copy = text[pending.locale];
-  const rawNumber = message.contact.phone_number;
-  const normalized =
-    typeof rawNumber === 'string'
-      ? phoneSchema.safeParse(rawNumber.startsWith('+') ? rawNumber : `+${rawNumber}`)
-      : null;
-  if (
-    message.forward_origin ||
-    message.contact.user_id !== chatId ||
-    !normalized?.success ||
-    crypto.hash(normalized.data) !== pending.phone_hash
-  ) {
+  const phone = ownTelegramPhone(message);
+  if (!phone || crypto.hash(phone) !== pending.phone_hash) {
     await send(chatId, copy.mismatch);
     return true;
   }

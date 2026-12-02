@@ -1,11 +1,12 @@
 import express from 'express';
+import { createLimiter } from './rate-limit.mjs';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { Registry, Counter, Histogram, Gauge, collectDefaultMetrics } from 'prom-client';
 import { doctors, services, clinic } from './catalog.mjs';
 import { createCrypto } from './crypto.mjs';
-import { authRoutes, authMiddleware, requireRoles, publicUser, createLimiter } from './auth.mjs';
+import { authRoutes, authMiddleware, requireRoles, publicUser } from './auth.mjs';
 import {
   createBooking,
   getSlots,
@@ -19,6 +20,8 @@ import {
   enqueueNotifications,
 } from './booking.mjs';
 import { createTelegramLink } from './notifications.mjs';
+import { disableTelegram, enableTelegram } from './telegram-preferences.mjs';
+import { forgetIdentity } from './telegram-login.mjs';
 import { assistantInputFrom, askDentLux } from './assistant.mjs';
 
 export function createApp(db, config, onAvailabilityChange = () => {}) {
@@ -135,15 +138,31 @@ export function createApp(db, config, onAvailabilityChange = () => {}) {
   app.post('/api/telegram/link', requireRoles('patient'), async (req, res) =>
     res.json(await createTelegramLink(db, config, crypto, req.user.id)),
   );
-  app.delete('/api/telegram/link', requireRoles('patient'), async (req, res) => {
+  app.get('/api/telegram/preferences', requireRoles('patient'), async (req, res) => {
+    const [row] = await db.query(
+      'SELECT i.user_id AS identity, l.user_id AS linked FROM users u LEFT JOIN telegram_identities i ON i.user_id=u.id LEFT JOIN telegram_links l ON l.user_id=u.id WHERE u.id=$1',
+      [req.user.id],
+    );
+    res.json({ identity: Boolean(row.identity), enabled: Boolean(row.linked) });
+  });
+  app.put('/api/telegram/preferences', requireRoles('patient'), async (req, res) => {
+    const { enabled } = z.object({ enabled: z.boolean() }).parse(req.body);
     await db.transaction(async (tx) => {
-      await tx.query('DELETE FROM telegram_links WHERE user_id=$1', [req.user.id]);
-      await tx.query('DELETE FROM telegram_tokens WHERE user_id=$1', [req.user.id]);
-      await tx.query(
-        "UPDATE notifications SET status='cancelled' WHERE channel='telegram' AND status IN ('pending','sending') AND booking_id IN (SELECT id FROM bookings WHERE patient_id=$1)",
+      if (!enabled) return disableTelegram(tx, req.user.id);
+      if (!config.telegramToken) throw new HttpError(503, 'TELEGRAM_UNAVAILABLE');
+      const [identity] = await tx.query(
+        'SELECT chat_id_enc FROM telegram_identities WHERE user_id=$1',
         [req.user.id],
       );
-      await audit(tx, req.user.id, 'telegram.unlinked', req.user.id);
+      if (!identity) throw new HttpError(409, 'TELEGRAM_UNLINKED');
+      await enableTelegram(tx, crypto, req.user.id, crypto.decrypt(identity.chat_id_enc));
+    });
+    res.json({ enabled });
+  });
+  app.delete('/api/telegram/link', requireRoles('patient'), async (req, res) => {
+    await db.transaction(async (tx) => {
+      await disableTelegram(tx, req.user.id);
+      await forgetIdentity(tx, req.user.id);
     });
     res.json({ ok: true });
   });

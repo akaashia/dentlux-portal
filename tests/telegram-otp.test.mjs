@@ -34,6 +34,8 @@ test('patient OTP goes to the matching private Telegram contact and works once',
     if (url.endsWith('/getMe'))
       return Response.json({ ok: true, result: { is_bot: true, username: 'DentLuxExampleBot' } });
     if (url.endsWith('/getUpdates')) return Response.json({ ok: true, result: updates.splice(0) });
+    if (url.endsWith('/setMyCommands') || url.endsWith('/setChatMenuButton'))
+      return Response.json({ ok: true, result: true });
     assert.ok(url.endsWith('/sendMessage'));
     messages.push(JSON.parse(options.body));
     return Response.json({ ok: true, result: { message_id: messages.length } });
@@ -86,6 +88,7 @@ test('patient OTP goes to the matching private Telegram contact and works once',
   const deliveries = messages.filter((message) => /DentLux растау коды: \d{6}/.test(message.text));
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].chat_id, 123);
+  assert.equal(deliveries[0].reply_markup.is_persistent, true);
   const code = deliveries[0].text.match(/\b\d{6}\b/)[0];
   assert.equal((await verify(challenge.body.challengeId, code)).body.user.role, 'patient');
   assert.equal((await verify(challenge.body.challengeId, code)).status, 400);

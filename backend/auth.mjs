@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { phoneSchema, HttpError, audit } from './booking.mjs';
 import { sendSms, telegramStartUrl } from './notifications.mjs';
 import { demoStaffAccounts } from './catalog.mjs';
+import { createLoginRequest, consumeLogin, loginStatus, userForPhone } from './telegram-login.mjs';
 
 function needsTelegramOtp(config, phone) {
   return (
@@ -11,21 +12,55 @@ function needsTelegramOtp(config, phone) {
   );
 }
 
-export function createLimiter() {
-  const buckets = new Map();
-  return (key, max, windowMs = 60000) => {
-    const now = Date.now();
-    if (buckets.size > 10000)
-      for (const [k, value] of buckets) if (value.until <= now) buckets.delete(k);
-    let bucket = buckets.get(key);
-    if (!bucket || bucket.until <= now) {
-      bucket = { count: 0, until: now + windowMs };
-      buckets.set(key, bucket);
-    }
-    if (++bucket.count > max) throw new HttpError(429, 'RATE_LIMITED');
-  };
+async function createSession(tx, crypto, user) {
+  const token = randomBytes(32).toString('hex');
+  await tx.query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)', [
+    crypto.hash(token),
+    user.id,
+    new Date(Date.now() + 30 * 60000).toISOString(),
+  ]);
+  await audit(tx, user.id, 'auth.login', user.id);
+  return { token, user };
+}
+function signedIn(res, config, crypto, result) {
+  res.cookie('dentlux_session', result.token, {
+    httpOnly: true,
+    secure: config.production,
+    sameSite: 'strict',
+    maxAge: 30 * 60000,
+    path: '/',
+  });
+  res.json({ user: publicUser(result.user, crypto) });
 }
 export function authRoutes(app, db, config, crypto, limit) {
+  app.use('/api/auth/telegram', (_req, _res, next) => {
+    if (!config.telegramOtp) throw new HttpError(503, 'TELEGRAM_UNAVAILABLE');
+    next();
+  });
+  const browserSecret = z.object({ secret: z.string().regex(/^[a-f0-9]{64}$/) });
+  app.post('/api/auth/telegram/request', async (req, res) => {
+    limit('telegram-login:' + req.ip, 8);
+    res.json(await createLoginRequest(db, crypto, await telegramStartUrl(config)));
+  });
+  app.post('/api/auth/telegram/status', async (req, res) => {
+    const { secret } = browserSecret.parse(req.body);
+    res.json(await loginStatus(db, crypto, secret));
+  });
+  app.post('/api/auth/telegram/finish', async (req, res) => {
+    limit('telegram-finish:' + req.ip, 12);
+    const { secret } = browserSecret.parse(req.body);
+    const result = await db.transaction(async (tx) =>
+      createSession(tx, crypto, await consumeLogin(tx, crypto, secret)),
+    );
+    signedIn(res, config, crypto, result);
+  });
+  app.post('/api/auth/telegram/cancel', async (req, res) => {
+    const { secret } = browserSecret.parse(req.body);
+    await db.query('DELETE FROM telegram_login_requests WHERE browser_hash=$1', [
+      crypto.hash(secret),
+    ]);
+    res.json({ ok: true });
+  });
   app.post('/api/auth/request', async (req, res) => {
     const { phone, locale } = z
       .object({ phone: phoneSchema, locale: z.enum(['ru', 'kk']).default('ru') })
@@ -107,38 +142,10 @@ export function authRoutes(app, db, config, crypto, limit) {
       )
         return { error: 'INVALID_OTP' };
       await tx.query('UPDATE otp_challenges SET consumed=1 WHERE id=$1', [challenge.id]);
-      await tx.query(
-        `INSERT INTO users(id,phone_hash,phone_enc,name_enc,role,created_at) VALUES($1,$2,$3,$4,'patient',$5)
-        ON CONFLICT(phone_hash) DO NOTHING`,
-        [
-          randomUUID(),
-          crypto.hash(input.phone),
-          crypto.encrypt(input.phone),
-          crypto.encrypt('Пациент'),
-          new Date().toISOString(),
-        ],
-      );
-      const [user] = await tx.query('SELECT * FROM users WHERE phone_hash=$1', [
-        crypto.hash(input.phone),
-      ]);
-      const token = randomBytes(32).toString('hex');
-      await tx.query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)', [
-        crypto.hash(token),
-        user.id,
-        new Date(Date.now() + 30 * 60000).toISOString(),
-      ]);
-      await audit(tx, user.id, 'auth.login', user.id);
-      return { token, user };
+      return createSession(tx, crypto, await userForPhone(tx, crypto, input.phone));
     });
     if (result.error) throw new HttpError(400, result.error);
-    res.cookie('dentlux_session', result.token, {
-      httpOnly: true,
-      secure: config.production,
-      sameSite: 'strict',
-      maxAge: 30 * 60000,
-      path: '/',
-    });
-    res.json({ user: publicUser(result.user, crypto) });
+    signedIn(res, config, crypto, result);
   });
   app.post('/api/auth/logout', async (req, res) => {
     const token = sessionToken(req);

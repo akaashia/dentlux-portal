@@ -27,6 +27,8 @@ import { Avatar, Button, Dialog, ErrorMessage, PhoneAuth } from './components';
 import Booking from './Booking';
 import Workspace from './Workspace';
 import Assistant from './Assistant';
+import TelegramLogin from './TelegramLogin';
+import TelegramPreferences from './TelegramPreferences';
 
 function Logo() {
   return (
@@ -134,11 +136,30 @@ export default function App() {
     socket.onmessage = () => window.dispatchEvent(new Event('dentlux:availability'));
     return () => socket.close();
   }, []);
+  useEffect(() => {
+    if (!catalog) return;
+    function openBookingLink() {
+      if (location.hash === '#login' && catalog.telegramOtp) {
+        setLogin('patient');
+        history.replaceState(null, '', location.pathname + location.search);
+        return;
+      }
+      const doctorId = new URLSearchParams(location.hash.slice(1)).get('book');
+      if (catalog.doctors.some((d) => d.id === doctorId)) {
+        setBooking({ doctorId });
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+    }
+    openBookingLink();
+    window.addEventListener('hashchange', openBookingLink);
+    return () => window.removeEventListener('hashchange', openBookingLink);
+  }, [catalog]);
   async function logout() {
     clearSchedule();
     try {
       await api('/auth/logout', { method: 'POST', body: {} });
       setUser(null);
+      setLogin(false);
       setWorkspace(false);
       setActionError(null);
     } catch (e) {
@@ -200,7 +221,7 @@ export default function App() {
                     <button
                       className="staff-link"
                       onClick={() =>
-                        user.role === 'patient' ? setLogin(true) : setWorkspace(true)
+                        user.role === 'patient' ? setLogin('patient') : setWorkspace(true)
                       }
                     >
                       <LayoutDashboard size={15} />
@@ -214,11 +235,11 @@ export default function App() {
                   <button
                     className="staff-link"
                     onClick={() => {
-                      setLogin(true);
+                      setLogin(catalog?.telegramOtp ? 'patient' : 'staff');
                       setLoginError('');
                     }}
                   >
-                    {t.staff}
+                    {catalog?.telegramOtp ? t.signIn : t.staff}
                     <ArrowUpRight size={14} />
                   </button>
                 )}
@@ -548,13 +569,30 @@ export default function App() {
         />
       )}
       {login && (
-        <Dialog title={t.loginTitle} onClose={() => setLogin(false)} className="login-dialog">
-          <p className="dialog-subtitle">{t.loginText}</p>
+        <Dialog
+          title={login === 'patient' ? t.patientAccount : t.loginTitle}
+          onClose={() => setLogin(false)}
+          className="login-dialog"
+        >
+          {login === 'staff' && <p className="dialog-subtitle">{t.loginText}</p>}
           {user ? (
             <div className="notice">
               <p>
                 {t[user.role]} · {user.phone}
               </p>
+              {user.role === 'patient' && (
+                <>
+                  <Button
+                    onClick={() => {
+                      setLogin(false);
+                      setBooking({});
+                    }}
+                  >
+                    {t.book}
+                  </Button>
+                  {catalog?.telegramAvailable && <TelegramPreferences />}
+                </>
+              )}
               {user.role !== 'patient' && (
                 <Button
                   onClick={() => {
@@ -570,6 +608,20 @@ export default function App() {
                 {t.logout}
               </Button>
             </div>
+          ) : login === 'patient' ? (
+            <>
+              <TelegramLogin onUser={setUser} />
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setLogin('staff');
+                  setLoginError('');
+                }}
+              >
+                {t.staff}
+              </button>
+            </>
           ) : (
             <PhoneAuth
               user={null}
@@ -590,7 +642,7 @@ export default function App() {
               {loginError}
             </p>
           )}
-          {catalog?.demo && !user && (
+          {login === 'staff' && catalog?.demo && !user && (
             <div className="demo-accounts">
               <p>{t.quickAccess}</p>
               {[

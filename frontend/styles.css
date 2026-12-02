@@ -1308,6 +1308,32 @@ strong {
   gap: 10px;
   margin-bottom: 24px;
 }
+.telegram-login,
+.telegram-preferences {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 14px 0 20px;
+}
+.telegram-login p,
+.telegram-preferences p {
+  margin: 0;
+}
+.telegram-login summary,
+.phone-alternative summary {
+  cursor: pointer;
+  color: var(--green);
+}
+.telegram-login strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.phone-alternative {
+  margin: 0 0 20px;
+}
+.phone-alternative .auth-form {
+  margin-top: 14px;
+}
 .auth-form input {
   font-size: 14px;
 }
