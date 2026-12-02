@@ -117,7 +117,7 @@ export function Avatar({ doctor, small = false }) {
     </div>
   );
 }
-export function PhoneAuth({ user, onUser, initialPhone = '', demo, telegram, onComplete }) {
+export function PhoneAuth({ user, onUser, initialPhone = '', demo, telegram, staff, onComplete }) {
   const { t, locale } = useLocale();
   const [phone, setPhone] = useState(initialPhone),
     [challenge, setChallenge] = useState(null),
@@ -179,19 +179,20 @@ export function PhoneAuth({ user, onUser, initialPhone = '', demo, telegram, onC
       />
       {challenge && (
         <>
-          {challenge.channel === 'telegram' && (
+          {challenge.channel === 'telegram' && staff && (
             <>
-              <a
-                className="btn btn-secondary"
-                href={challenge.telegramUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a href={challenge.telegramUrl} target="_blank" rel="noreferrer">
                 {t.openTelegram}
-                <ArrowRight size={17} />
               </a>
               <p className="fine">{t.telegramOtpSteps}</p>
             </>
+          )}
+          {challenge.channel === 'telegram' && !staff && (
+            <p className="fine" role="status">
+              {t.telegramCodeInbox}{' '}
+              <strong>@{new URL(challenge.telegramUrl).pathname.slice(1)}</strong>.{' '}
+              {t.telegramFirstContact}
+            </p>
           )}
           <label htmlFor={`${id}-otp`}>{t.otp}</label>
           <input

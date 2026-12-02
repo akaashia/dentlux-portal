@@ -1,5 +1,6 @@
 import { addDays, getSlots, localDate } from './booking.mjs';
 import { doctors } from './catalog.mjs';
+import { deliverLinkedOtp } from './telegram-otp.mjs';
 import {
   approveLogin,
   bindIdentity,
@@ -171,6 +172,10 @@ export async function handleBotMenu(db, config, crypto, update, call, limit) {
     if (!result) return send(t.unavailable);
     action = result;
     await send(t.bound);
+    if (config.telegramOtp)
+      await deliverLinkedOtp(db, crypto, crypto.hash(phone), (chat_id, text) =>
+        call('sendMessage', { chat_id, text }),
+      );
   }
   if (action === 'login') {
     if (!config.telegramOtp) return send(t.noLogin);

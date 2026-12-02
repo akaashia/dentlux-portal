@@ -22,11 +22,13 @@ test('Telegram menu signs the initiating browser in once, scopes visits and sepa
   f.config.telegramOtp = true;
   f.config.telegramToken = 'synthetic';
   const nativeFetch = globalThis.fetch;
-  t.mock.method(globalThis, 'fetch', (url, options) =>
-    String(url).startsWith('https://api.telegram.org/')
+  const direct = [];
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (String(url).endsWith('/sendMessage')) direct.push(JSON.parse(options.body));
+    return String(url).startsWith('https://api.telegram.org/')
       ? Response.json({ ok: true, result: { is_bot: true, username: 'DentLuxExampleBot' } })
-      : nativeFetch(url, options),
-  );
+      : nativeFetch(url, options);
+  });
   const limit = createLimiter();
   const sent = [];
   const call = async (method, body) => {
@@ -65,9 +67,35 @@ test('Telegram menu signs the initiating browser in once, scopes visits and sepa
   assert.deepEqual((await post('status', { secret: req.secret })).body, { status: 'pending' });
   assert.equal((await post('finish', { secret: req.secret })).status, 410);
   const prompt = await say(req.pairing);
+  const otpRequest = () =>
+    f.request('/auth/request', { method: 'POST', body: { phone: patient.body.user.phone } });
+  const firstOtp = await otpRequest();
+  assert.equal(direct.length, 0);
   assert.equal(prompt.reply_markup.keyboard[0][0].request_contact, true);
   assert.match((await contact(333, patient.body.user.phone)).text, /свой контакт/);
   const review = await contact(101, patient.body.user.phone);
+  const verifyOtp = (r, message) =>
+    f.request('/auth/verify', {
+      method: 'POST',
+      body: {
+        phone: patient.body.user.phone,
+        challengeId: r.body.challengeId,
+        code: message.text.match(/\d{6}/)[0],
+      },
+    });
+  assert.equal(
+    (
+      await verifyOtp(
+        firstOtp,
+        sent.find((m) => m.text.includes('Код подтверждения')),
+      )
+    ).status,
+    200,
+  );
+  const nextOtp = await otpRequest();
+  assert.equal(direct.length, 1);
+  assert.equal(String(direct[0].chat_id), '101');
+  assert.equal((await verifyOtp(nextOtp, direct[0])).status, 200);
   assert.ok(review.text.includes(req.match));
   const approval = review.reply_markup.inline_keyboard[0][0].callback_data;
   await tap(approval, 202);

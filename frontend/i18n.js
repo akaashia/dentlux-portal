@@ -100,6 +100,9 @@ export const messages = {
     phonePlaceholder: '+7 (700) 000-00-00',
     sendCode: 'Получить код',
     sendTelegramCode: 'Получить код в Telegram',
+    telegramCodeInbox: 'Проверьте личный чат с ботом',
+    telegramFirstContact:
+      'При первом входе выберите в боте «Мои записи» и поделитесь своим номером. Бот пришлёт код в этот чат.',
     signIn: 'Войти',
     patientAccount: 'Кабинет пациента',
     telegramLogin: 'Войти через Telegram',
@@ -350,6 +353,9 @@ export const messages = {
     phonePlaceholder: '+7 (700) 000-00-00',
     sendCode: 'Код алу',
     sendTelegramCode: 'Кодты Telegram-нан алу',
+    telegramCodeInbox: 'Ботпен жеке чатты тексеріңіз',
+    telegramFirstContact:
+      'Алғаш кіргенде боттан «Менің жазбаларым» тармағын таңдап, өз нөміріңізді жіберіңіз. Бот кодты осы чатқа жібереді.',
     signIn: 'Кіру',
     patientAccount: 'Пациент кабинеті',
     telegramLogin: 'Telegram арқылы кіру',

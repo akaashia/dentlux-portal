@@ -611,6 +611,10 @@ export default function App() {
           ) : login === 'patient' ? (
             <>
               <TelegramLogin onUser={setUser} />
+              <details className="phone-alternative">
+                <summary>{t.loginByPhone}</summary>
+                <PhoneAuth onUser={setUser} demo={catalog?.demo} telegram />
+              </details>
               <button
                 type="button"
                 className="text-button"
@@ -627,6 +631,7 @@ export default function App() {
               user={null}
               onUser={setUser}
               initialPhone={demoPhone}
+              staff
               demo={catalog?.demo}
               onComplete={(u) => {
                 if (u.role === 'patient') setLoginError(t.staffOnly);

@@ -1,7 +1,8 @@
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { phoneSchema, HttpError, audit } from './booking.mjs';
-import { sendSms, telegramStartUrl } from './notifications.mjs';
+import { sendSms, sendTelegram, telegramStartUrl } from './notifications.mjs';
+import { deliverLinkedOtp } from './telegram-otp.mjs';
 import { demoStaffAccounts } from './catalog.mjs';
 import { createLoginRequest, consumeLogin, loginStatus, userForPhone } from './telegram-login.mjs';
 
@@ -92,6 +93,17 @@ export function authRoutes(app, db, config, crypto, limit) {
         );
     });
     if (telegramUrl) {
+      try {
+        await deliverLinkedOtp(
+          db,
+          crypto,
+          phoneHash,
+          (chat, text) => sendTelegram(config, chat, text),
+          id,
+        );
+      } catch {
+        throw new HttpError(503, 'TELEGRAM_UNAVAILABLE');
+      }
       res.json({ challengeId: id, expiresIn: 300, channel: 'telegram', telegramUrl });
       return;
     }
@@ -127,8 +139,11 @@ export function authRoutes(app, db, config, crypto, limit) {
         return { error: 'INVALID_OTP' };
       if (needsTelegramOtp(config, input.phone)) {
         const [telegram] = await tx.query(
-          'SELECT challenge_id FROM telegram_otp WHERE challenge_id=$1',
-          [challenge.id],
+          `SELECT challenge_id FROM telegram_otp t WHERE challenge_id=$1 AND
+           (chat_hash IS NULL OR chat_hash NOT LIKE 'bound:%' OR EXISTS(
+              SELECT 1 FROM telegram_identities i JOIN users u ON u.id=i.user_id
+              WHERE 'bound:' || i.chat_hash=t.chat_hash AND u.phone_hash=$2 AND u.role='patient'))`,
+          [challenge.id, challenge.phone_hash],
         );
         if (!telegram) return { error: 'INVALID_OTP' };
       }

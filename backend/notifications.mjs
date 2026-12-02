@@ -46,7 +46,7 @@ async function telegramRequest(config, method, payload = {}) {
   return data.result;
 }
 
-function sendTelegram(config, chatId, text, replyMarkup) {
+export function sendTelegram(config, chatId, text, replyMarkup) {
   return telegramRequest(config, 'sendMessage', {
     chat_id: chatId,
     text,
