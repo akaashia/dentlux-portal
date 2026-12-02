@@ -5,7 +5,8 @@
 | Метод и путь | Доступ | Назначение |
 |---|---|---|
 | GET /health | public | Readiness с проверкой БД |
-| GET /catalog | public | Услуги, врачи, филиал и режим демо |
+| GET /catalog | public | Услуги, врачи, филиал и доступность помощника |
+| POST /assistant | public | `{locale,question,previousQuestions?}` → `{answer}`, до трёх предыдущих вопросов |
 | GET /slots?doctorId=aida&date=2026-11-02 | public | Рабочий день и слоты, без данных пациентов |
 | POST /auth/request | public | `{phone}` → challengeId, expiresIn; demoCode только в демо |
 | POST /auth/verify | public | `{phone,challengeId,code}` → user и session cookie |

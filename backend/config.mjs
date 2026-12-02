@@ -54,6 +54,7 @@ export function loadConfig(env = process.env) {
     smsUrl: env.SMS_GATEWAY_URL,
     smsToken: env.SMS_GATEWAY_TOKEN,
     telegramToken,
+    openaiApiKey: env.OPENAI_API_KEY?.trim(),
     staff,
   };
 }

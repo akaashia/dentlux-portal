@@ -26,6 +26,7 @@ import { clearSchedule } from './scheduleCache';
 import { Avatar, Button, Dialog, ErrorMessage, PhoneAuth } from './components';
 import Booking from './Booking';
 import Workspace from './Workspace';
+import Assistant from './Assistant';
 
 function Logo() {
   return (
@@ -532,6 +533,7 @@ export default function App() {
               <ArrowUpRight size={14} />
             </button>
           </footer>
+          {catalog?.assistantAvailable && <Assistant onBook={() => setBooking({})} />}
         </>
       )}
       {booking && catalog && (

@@ -19,6 +19,7 @@ import {
   enqueueNotifications,
 } from './booking.mjs';
 import { createTelegramLink } from './notifications.mjs';
+import { assistantInputFrom, askDentLux } from './assistant.mjs';
 
 export function createApp(db, config, onAvailabilityChange = () => {}) {
   const app = express(),
@@ -97,8 +98,16 @@ export function createApp(db, config, onAvailabilityChange = () => {}) {
       clinic,
       demo: config.demo,
       telegramAvailable: Boolean(config.telegramToken),
+      assistantAvailable: Boolean(config.openaiApiKey),
     }),
   );
+  app.post('/api/assistant', async (req, res) => {
+    if (!config.openaiApiKey) throw new HttpError(503, 'ASSISTANT_UNAVAILABLE');
+    const input = assistantInputFrom(req.body);
+    limit(`assistant:${req.ip}`, 6);
+    limit('assistant:global', 30);
+    res.json({ answer: await askDentLux(config.openaiApiKey, input) });
+  });
   app.get('/api/slots', async (req, res) => {
     const input = z.object({ doctorId: z.string(), date: dateSchema }).parse(req.query);
     res.json(await getSlots(db, input.doctorId, input.date));
