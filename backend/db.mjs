@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { doctors, services } from './catalog.mjs';
+import { demoStaffAccounts, doctors, services } from './catalog.mjs';
 import { createCrypto } from './crypto.mjs';
 
 export async function openDatabase(config) {
@@ -87,14 +87,19 @@ export async function openDatabase(config) {
 }
 
 export async function migrate(db) {
-  const sql = readFileSync(new URL('./migrations/001-initial.sql', import.meta.url), 'utf8');
   await db.transaction(async (tx) => {
-    // All statements in this migration are portable and do not contain embedded semicolons.
-    for (const statement of sql.split(';').filter((s) => s.trim())) await tx.query(statement);
-    await tx.query(
-      'INSERT INTO schema_migrations(version,applied_at) VALUES(1,$1) ON CONFLICT(version) DO NOTHING',
-      [new Date().toISOString()],
-    );
+    for (const [version, file] of [
+      [1, '001-initial.sql'],
+      [3, '003-telegram-otp.sql'],
+    ]) {
+      const sql = readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8');
+      // Portable statements in these files do not contain embedded semicolons.
+      for (const statement of sql.split(';').filter((s) => s.trim())) await tx.query(statement);
+      await tx.query(
+        'INSERT INTO schema_migrations(version,applied_at) VALUES($1,$2) ON CONFLICT(version) DO NOTHING',
+        [version, new Date().toISOString()],
+      );
+    }
   });
   if (db.dialect === 'postgres') {
     await db.exec(`CREATE OR REPLACE FUNCTION dentlux_audit_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Audit records are immutable'; END; $$;
@@ -140,14 +145,7 @@ async function seed(db, config) {
       s.id,
       JSON.stringify(s),
     ]);
-  const accounts = config.demo
-    ? [
-        { phone: '+77000000001', name: 'Демо Регистратор', role: 'receptionist' },
-        { phone: '+77000000002', name: 'Демо Врач', role: 'doctor', doctorId: 'aida' },
-        { phone: '+77000000003', name: 'Демо Юрист', role: 'lawyer' },
-        { phone: '+77000000004', name: 'Демо Админ', role: 'admin' },
-      ]
-    : config.staff;
+  const accounts = config.demo ? demoStaffAccounts : config.staff;
   const crypto = createCrypto(config);
   for (const account of accounts) {
     if (

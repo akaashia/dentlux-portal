@@ -115,3 +115,10 @@ export const clinic = {
   timezone: 'Asia/Almaty',
   slotMinutes: 30,
 };
+
+export const demoStaffAccounts = [
+  { phone: '+77000000001', name: 'Демо Регистратор', role: 'receptionist' },
+  { phone: '+77000000002', name: 'Демо Врач', role: 'doctor', doctorId: 'aida' },
+  { phone: '+77000000003', name: 'Демо Юрист', role: 'lawyer' },
+  { phone: '+77000000004', name: 'Демо Админ', role: 'admin' },
+];

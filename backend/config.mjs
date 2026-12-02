@@ -38,6 +38,11 @@ export function loadConfig(env = process.env) {
   const telegramToken = telegramLive ? env.TELEGRAM_BOT_TOKEN?.trim() : undefined;
   if (demo && telegramLive && !telegramToken)
     throw new Error('TELEGRAM_BOT_TOKEN is required when TELEGRAM_LIVE_IN_DEMO=true');
+  const telegramOtp =
+    env.TELEGRAM_OTP_ENABLED === 'true' ||
+    (demo && telegramLive && env.TELEGRAM_OTP_ENABLED !== 'false');
+  if (telegramOtp && !telegramToken)
+    throw new Error('Telegram OTP requires an active Telegram bot');
   return {
     production,
     demo,
@@ -54,6 +59,7 @@ export function loadConfig(env = process.env) {
     smsUrl: env.SMS_GATEWAY_URL,
     smsToken: env.SMS_GATEWAY_TOKEN,
     telegramToken,
+    telegramOtp,
     openaiApiKey: env.OPENAI_API_KEY?.trim(),
     staff,
   };

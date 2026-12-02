@@ -98,6 +98,7 @@ export function createApp(db, config, onAvailabilityChange = () => {}) {
       clinic,
       demo: config.demo,
       telegramAvailable: Boolean(config.telegramToken),
+      telegramOtp: Boolean(config.telegramOtp),
       assistantAvailable: Boolean(config.openaiApiKey),
     }),
   );

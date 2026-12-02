@@ -1,7 +1,15 @@
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { phoneSchema, HttpError, audit } from './booking.mjs';
-import { sendSms } from './notifications.mjs';
+import { sendSms, telegramStartUrl } from './notifications.mjs';
+import { demoStaffAccounts } from './catalog.mjs';
+
+function needsTelegramOtp(config, phone) {
+  return (
+    config.telegramOtp &&
+    (!config.demo || !demoStaffAccounts.some((staff) => staff.phone === phone))
+  );
+}
 
 export function createLimiter() {
   const buckets = new Map();
@@ -19,25 +27,39 @@ export function createLimiter() {
 }
 export function authRoutes(app, db, config, crypto, limit) {
   app.post('/api/auth/request', async (req, res) => {
-    const { phone } = z.object({ phone: phoneSchema }).parse(req.body);
+    const { phone, locale } = z
+      .object({ phone: phoneSchema, locale: z.enum(['ru', 'kk']).default('ru') })
+      .parse(req.body);
     limit(`otp-ip:${req.ip}`, 5);
-    limit(`otp-phone:${crypto.hash(phone)}`, 3);
-    const id = randomUUID(),
-      code = String(randomInt(100000, 1000000));
+    const phoneHash = crypto.hash(phone);
+    limit(`otp-phone:${phoneHash}`, 3);
+    const id = randomUUID();
+    const telegramToken = needsTelegramOtp(config, phone) ? randomBytes(24).toString('hex') : null;
+    const telegramUrl = telegramToken
+      ? await telegramStartUrl(config, `otp_${telegramToken}`)
+      : null;
+    const code = telegramToken ? null : String(randomInt(100000, 1000000));
     await db.transaction(async (tx) => {
-      await tx.query('UPDATE otp_challenges SET consumed=1 WHERE phone_hash=$1', [
-        crypto.hash(phone),
-      ]);
+      await tx.query('UPDATE otp_challenges SET consumed=1 WHERE phone_hash=$1', [phoneHash]);
       await tx.query(
         'INSERT INTO otp_challenges(id,phone_hash,code_hash,expires_at) VALUES($1,$2,$3,$4)',
         [
           id,
-          crypto.hash(phone),
-          crypto.hash(`${id}:${code}`),
+          phoneHash,
+          code ? crypto.hash(`${id}:${code}`) : '',
           new Date(Date.now() + 5 * 60000).toISOString(),
         ],
       );
+      if (telegramToken)
+        await tx.query(
+          'INSERT INTO telegram_otp(challenge_id,token_hash,locale) VALUES($1,$2,$3)',
+          [id, crypto.hash(telegramToken), locale],
+        );
     });
+    if (telegramUrl) {
+      res.json({ challengeId: id, expiresIn: 300, channel: 'telegram', telegramUrl });
+      return;
+    }
     try {
       await sendSms(config, phone, `DentLux: ${code}. 5 min.`, id);
     } catch {
@@ -67,7 +89,15 @@ export function authRoutes(app, db, config, crypto, limit) {
         challenge.attempts >= 3 ||
         challenge.expires_at <= new Date().toISOString()
       )
-        return { error: true };
+        return { error: 'INVALID_OTP' };
+      if (needsTelegramOtp(config, input.phone)) {
+        const [telegram] = await tx.query(
+          'SELECT challenge_id FROM telegram_otp WHERE challenge_id=$1',
+          [challenge.id],
+        );
+        if (!telegram) return { error: 'INVALID_OTP' };
+      }
+      if (!challenge.code_hash) return { error: 'TELEGRAM_OTP_PENDING' };
       await tx.query('UPDATE otp_challenges SET attempts=attempts+1 WHERE id=$1', [challenge.id]);
       if (
         !timingSafeEqual(
@@ -75,7 +105,7 @@ export function authRoutes(app, db, config, crypto, limit) {
           Buffer.from(crypto.hash(`${challenge.id}:${input.code}`)),
         )
       )
-        return { error: true };
+        return { error: 'INVALID_OTP' };
       await tx.query('UPDATE otp_challenges SET consumed=1 WHERE id=$1', [challenge.id]);
       await tx.query(
         `INSERT INTO users(id,phone_hash,phone_enc,name_enc,role,created_at) VALUES($1,$2,$3,$4,'patient',$5)
@@ -100,7 +130,7 @@ export function authRoutes(app, db, config, crypto, limit) {
       await audit(tx, user.id, 'auth.login', user.id);
       return { token, user };
     });
-    if (result.error) throw new HttpError(400, 'INVALID_OTP');
+    if (result.error) throw new HttpError(400, result.error);
     res.cookie('dentlux_session', result.token, {
       httpOnly: true,
       secure: config.production,

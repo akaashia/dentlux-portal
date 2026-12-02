@@ -8,7 +8,7 @@
 | GET /catalog | public | Услуги, врачи, филиал и доступность помощника |
 | POST /assistant | public | `{locale,question,previousQuestions?}` → `{answer}`, до трёх предыдущих вопросов |
 | GET /slots?doctorId=aida&date=2026-11-02 | public | Рабочий день и слоты, без данных пациентов |
-| POST /auth/request | public | `{phone}` → challengeId, expiresIn; demoCode только в демо |
+| POST /auth/request | public | `{phone,locale?}` → challengeId, expiresIn. Telegram возвращает channel и telegramUrl. Локальный код доступен в демо без Telegram и на штатных демо-аккаунтах |
 | POST /auth/verify | public | `{phone,challengeId,code}` → user и session cookie |
 | POST /auth/logout | session | `{}`; удаляет текущую сессию |
 | GET /me | public | user или null; role назначается сервером |

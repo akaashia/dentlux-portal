@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { audit, enqueueNotifications, localDate } from './booking.mjs';
+import { audit, enqueueNotifications, HttpError, localDate } from './booking.mjs';
+import { handleTelegramOtp } from './telegram-otp.mjs';
 
 const telegramMessages = {
   ru: {
@@ -34,7 +35,7 @@ async function telegramRequest(config, method, payload = {}) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(1500),
+    signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error('TELEGRAM_UNAVAILABLE');
   const data = await response.json();
@@ -42,8 +43,22 @@ async function telegramRequest(config, method, payload = {}) {
   return data.result;
 }
 
-function sendTelegram(config, chatId, text) {
-  return telegramRequest(config, 'sendMessage', { chat_id: chatId, text });
+function sendTelegram(config, chatId, text, replyMarkup) {
+  return telegramRequest(config, 'sendMessage', {
+    chat_id: chatId,
+    text,
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+  });
+}
+export async function telegramStartUrl(config, payload) {
+  try {
+    const bot = await telegramRequest(config, 'getMe');
+    if (!bot?.is_bot || !/^[A-Za-z0-9_]{5,32}$/.test(bot.username || ''))
+      throw new Error('Invalid bot username');
+    return `https://t.me/${bot.username}?start=${payload}`;
+  } catch {
+    throw new HttpError(503, 'TELEGRAM_UNAVAILABLE');
+  }
 }
 export async function processOutbox(db, config, crypto, now = new Date()) {
   const candidates = await db.query(
@@ -110,15 +125,14 @@ export async function processOutbox(db, config, crypto, now = new Date()) {
 }
 export async function createTelegramLink(db, config, crypto, userId) {
   if (!config.telegramToken) return { available: false };
-  const bot = await telegramRequest(config, 'getMe');
-  if (!bot?.is_bot || !bot.username) throw new Error('TELEGRAM_UNAVAILABLE');
   const token = randomBytes(24).toString('hex');
+  const url = await telegramStartUrl(config, token);
   await db.query('INSERT INTO telegram_tokens(token_hash,user_id,expires_at) VALUES($1,$2,$3)', [
     crypto.hash(token),
     userId,
     new Date(Date.now() + 5 * 60000).toISOString(),
   ]);
-  return { available: true, url: `https://t.me/${bot.username}?start=${token}` };
+  return { available: true, url };
 }
 export async function linkTelegramAccount(db, crypto, rawToken, chatId) {
   return db.transaction(async (tx) => {
@@ -144,6 +158,11 @@ export async function linkTelegramAccount(db, crypto, rawToken, chatId) {
 }
 
 async function handleTelegramMessage(db, config, crypto, message) {
+  if (
+    config.telegramOtp &&
+    (await handleTelegramOtp(db, crypto, message, (...args) => sendTelegram(config, ...args)))
+  )
+    return;
   if (message?.chat?.type !== 'private' || typeof message.text !== 'string') return;
   const [command, code, extra] = message.text.trim().split(/\s+/);
   if (!['/start', '/help'].includes(command)) return;
@@ -196,7 +215,7 @@ export function startWorkers(db, config, crypto) {
       running = false;
     }
   };
-  const timer = setInterval(tick, 15000);
+  const timer = setInterval(tick, config.telegramOtp ? 3000 : 15000);
   timer.unref();
   void tick();
   return async () => {

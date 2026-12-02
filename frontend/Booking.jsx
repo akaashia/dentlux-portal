@@ -277,7 +277,12 @@ export default function Booking({
                 </div>
               ) : (
                 <>
-                  <PhoneAuth user={user} onUser={onUser} demo={catalog.demo} />
+                  <PhoneAuth
+                    user={user}
+                    onUser={onUser}
+                    demo={catalog.demo}
+                    telegram={catalog.telegramOtp}
+                  />
                   <form id="booking-details" onSubmit={submit} className="details-form">
                     <label htmlFor="patient-name">{t.name}</label>
                     <input

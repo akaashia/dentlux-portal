@@ -117,8 +117,8 @@ export function Avatar({ doctor, small = false }) {
     </div>
   );
 }
-export function PhoneAuth({ user, onUser, initialPhone = '', demo, onComplete }) {
-  const { t } = useLocale();
+export function PhoneAuth({ user, onUser, initialPhone = '', demo, telegram, onComplete }) {
+  const { t, locale } = useLocale();
   const [phone, setPhone] = useState(initialPhone),
     [challenge, setChallenge] = useState(null),
     [code, setCode] = useState(''),
@@ -130,7 +130,8 @@ export function PhoneAuth({ user, onUser, initialPhone = '', demo, onComplete })
     setBusy(true);
     setError(null);
     try {
-      if (!challenge) setChallenge(await api('/auth/request', { method: 'POST', body: { phone } }));
+      if (!challenge)
+        setChallenge(await api('/auth/request', { method: 'POST', body: { phone, locale } }));
       else {
         const result = await api('/auth/verify', {
           method: 'POST',
@@ -178,6 +179,20 @@ export function PhoneAuth({ user, onUser, initialPhone = '', demo, onComplete })
       />
       {challenge && (
         <>
+          {challenge.channel === 'telegram' && (
+            <>
+              <a
+                className="btn btn-secondary"
+                href={challenge.telegramUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t.openTelegram}
+                <ArrowRight size={17} />
+              </a>
+              <p className="fine">{t.telegramOtpSteps}</p>
+            </>
+          )}
           <label htmlFor={`${id}-otp`}>{t.otp}</label>
           <input
             id={`${id}-otp`}
@@ -211,7 +226,7 @@ export function PhoneAuth({ user, onUser, initialPhone = '', demo, onComplete })
       )}
       <ErrorMessage error={error} />
       <Button type="submit" busy={busy}>
-        {challenge ? t.verify : t.sendCode}
+        {challenge ? t.verify : telegram ? t.sendTelegramCode : t.sendCode}
         <ArrowRight size={17} />
       </Button>
     </form>
