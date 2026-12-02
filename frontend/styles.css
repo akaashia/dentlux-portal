@@ -901,89 +901,32 @@ strong {
   font-size: 10px;
   margin-top: 20px;
 }
-.map-illustration {
-  height: 330px;
+.contact-map {
   background: #e9e7dc;
-  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
   overflow: hidden;
-  position: relative;
 }
-.map-grid {
-  position: absolute;
-  inset: -80px;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 95px,
-      #f8f6ee 95px 117px,
-      transparent 117px 130px
-    ),
-    repeating-linear-gradient(0deg, transparent 0 90px, #f8f6ee 90px 110px, transparent 110px 130px);
-  transform: rotate(-24deg);
+.contact-map iframe {
+  display: block;
+  width: 100%;
+  height: 330px;
+  border: 0;
 }
-.map-park {
-  position: absolute;
-  width: 140px;
-  height: 130px;
-  background: #cbd8b7;
-  border-radius: 40px;
-  left: 25px;
-  top: 70px;
-  transform: rotate(-24deg);
-}
-.map-street {
-  position: absolute;
-  top: 60px;
-  right: 45px;
-  transform: rotate(66deg);
-  font-size: 9px;
-  letter-spacing: 3px;
-  color: #878f7c;
-}
-.map-marker {
-  position: absolute;
-  inset: 0;
+.contact-map > a {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  font-size: 15px;
-  color: var(--green);
-}
-.map-marker > span {
-  background: var(--green);
-  width: 57px;
-  height: 57px;
-  border-radius: 50% 50% 50% 2px;
-  transform: rotate(-45deg);
-  display: grid;
-  place-items: center;
-  box-shadow: 0 8px 15px #1e4c4120;
-  margin-bottom: 19px;
-}
-.map-marker > span > svg {
-  color: #f0f2e2;
-  transform: rotate(45deg);
-}
-.map-marker strong {
-  background: #fbfaf6e0;
-  padding: 2px 12px;
-  border-radius: 4px;
-}
-.map-marker small {
-  font-size: 10px;
-}
-.map-illustration > a {
-  position: absolute;
-  bottom: 17px;
-  right: 17px;
-  background: #fffffff0;
-  display: flex;
-  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  font-size: 11px;
-  border-radius: 6px;
-  padding: 9px 13px;
+  background: #fbfaf6;
+  border-top: 1px solid var(--border);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 12px 16px;
+}
+.contact-map > a:hover {
+  background: var(--sage);
 }
 .footer {
   border-top: 1px solid var(--border);
@@ -1364,6 +1307,32 @@ strong {
   flex-direction: column;
   gap: 10px;
   margin-bottom: 24px;
+}
+.telegram-login,
+.telegram-preferences {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 14px 0 20px;
+}
+.telegram-login p,
+.telegram-preferences p {
+  margin: 0;
+}
+.telegram-login summary,
+.phone-alternative summary {
+  cursor: pointer;
+  color: var(--green);
+}
+.telegram-login strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.phone-alternative {
+  margin: 0 0 20px;
+}
+.phone-alternative .auth-form {
+  margin-top: 14px;
 }
 .auth-form input {
   font-size: 14px;
@@ -1846,7 +1815,7 @@ strong {
 }
 .panel-title > span {
   font-size: 11px;
-  color: #8c9b7d;
+  color: var(--muted);
 }
 .table-filters {
   display: flex;
@@ -2462,7 +2431,7 @@ td .text-button {
   .contact-section h2 {
     font-size: 30px;
   }
-  .map-illustration {
+  .contact-map iframe {
     height: 310px;
   }
   .footer {
@@ -2964,7 +2933,7 @@ td .text-button {
   .contact-row > svg {
     width: 21px;
   }
-  .map-illustration {
+  .contact-map iframe {
     height: 260px;
   }
   .footer {

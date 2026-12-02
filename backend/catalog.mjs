@@ -103,8 +103,22 @@ export const doctors = [
 ];
 export const clinic = {
   id: 'astana',
-  address: { ru: 'Астана, пр. Мәңгілік Ел, 26', kk: 'Астана, Мәңгілік Ел даңғылы, 26' },
+  address: null,
+  locationReference: {
+    address: { ru: 'Астана, пр. Мәңгілік Ел, 26', kk: 'Астана, Мәңгілік Ел даңғылы, 26' },
+    latitude: 51.113983,
+    longitude: 71.434588,
+  },
+  contactPhone: '+7 (000) 264-18-36',
+  contactEmail: 'reception@dentlux.example',
   hours: { ru: 'Пн–Сб · 09:00–18:00', kk: 'Дс–Сб · 09:00–18:00' },
   timezone: 'Asia/Almaty',
   slotMinutes: 30,
 };
+
+export const demoStaffAccounts = [
+  { phone: '+77000000001', name: 'Демо Регистратор', role: 'receptionist' },
+  { phone: '+77000000002', name: 'Демо Врач', role: 'doctor', doctorId: 'aida' },
+  { phone: '+77000000003', name: 'Демо Юрист', role: 'lawyer' },
+  { phone: '+77000000004', name: 'Демо Админ', role: 'admin' },
+];

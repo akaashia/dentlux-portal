@@ -36,7 +36,7 @@ export function localDate(date = new Date()) {
 export function shiftDate(date, days) {
   return localDate(new Date(+new Date(`${date}T12:00:00+05:00`) + days * 86400000));
 }
-export function downloadCalendar(booking, service, doctor, locale) {
+export function downloadCalendar(booking, service, doctor, locale, address) {
   const start = new Date(`${booking.date}T${booking.time}:00+05:00`);
   const stamp = (d) =>
     d
@@ -59,7 +59,7 @@ export function downloadCalendar(booking, service, doctor, locale) {
     `DTEND:${stamp(new Date(+start + 1800000))}`,
     `SUMMARY:${escape(`DentLux — ${service.name[locale]}`)}`,
     `DESCRIPTION:${escape(`${doctor.name[locale]} · ${booking.reference}`)}`,
-    `LOCATION:${escape('Астана, Мәңгілік Ел, 26')}`,
+    ...(address ? [`LOCATION:${escape(address)}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
     '',

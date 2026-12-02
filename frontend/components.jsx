@@ -117,8 +117,8 @@ export function Avatar({ doctor, small = false }) {
     </div>
   );
 }
-export function PhoneAuth({ user, onUser, initialPhone = '', demo, onComplete }) {
-  const { t } = useLocale();
+export function PhoneAuth({ user, onUser, initialPhone = '', demo, telegram, staff, onComplete }) {
+  const { t, locale } = useLocale();
   const [phone, setPhone] = useState(initialPhone),
     [challenge, setChallenge] = useState(null),
     [code, setCode] = useState(''),
@@ -130,7 +130,8 @@ export function PhoneAuth({ user, onUser, initialPhone = '', demo, onComplete })
     setBusy(true);
     setError(null);
     try {
-      if (!challenge) setChallenge(await api('/auth/request', { method: 'POST', body: { phone } }));
+      if (!challenge)
+        setChallenge(await api('/auth/request', { method: 'POST', body: { phone, locale } }));
       else {
         const result = await api('/auth/verify', {
           method: 'POST',
@@ -178,6 +179,21 @@ export function PhoneAuth({ user, onUser, initialPhone = '', demo, onComplete })
       />
       {challenge && (
         <>
+          {challenge.channel === 'telegram' && staff && (
+            <>
+              <a href={challenge.telegramUrl} target="_blank" rel="noreferrer">
+                {t.openTelegram}
+              </a>
+              <p className="fine">{t.telegramOtpSteps}</p>
+            </>
+          )}
+          {challenge.channel === 'telegram' && !staff && (
+            <p className="fine" role="status">
+              {t.telegramCodeInbox}{' '}
+              <strong>@{new URL(challenge.telegramUrl).pathname.slice(1)}</strong>.{' '}
+              {t.telegramFirstContact}
+            </p>
+          )}
           <label htmlFor={`${id}-otp`}>{t.otp}</label>
           <input
             id={`${id}-otp`}
@@ -193,7 +209,7 @@ export function PhoneAuth({ user, onUser, initialPhone = '', demo, onComplete })
           />
           {demo && challenge.demoCode && (
             <p className="demo-code">
-              {t.demoCode}: <strong data-testid="demo-code">{challenge.demoCode}</strong>
+              {t.codeOnScreen}: <strong data-testid="demo-code">{challenge.demoCode}</strong>
             </p>
           )}
           <button
@@ -211,7 +227,7 @@ export function PhoneAuth({ user, onUser, initialPhone = '', demo, onComplete })
       )}
       <ErrorMessage error={error} />
       <Button type="submit" busy={busy}>
-        {challenge ? t.verify : t.sendCode}
+        {challenge ? t.verify : telegram ? t.sendTelegramCode : t.sendCode}
         <ArrowRight size={17} />
       </Button>
     </form>

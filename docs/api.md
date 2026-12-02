@@ -5,17 +5,24 @@
 | Метод и путь | Доступ | Назначение |
 |---|---|---|
 | GET /health | public | Readiness с проверкой БД |
-| GET /catalog | public | Услуги, врачи, филиал и режим демо |
+| GET /catalog | public | Услуги, врачи, филиал и доступность помощника |
+| POST /assistant | public | `{locale,question,previousQuestions?}` → `{answer}`, до трёх предыдущих вопросов |
 | GET /slots?doctorId=aida&date=2026-11-02 | public | Рабочий день и слоты, без данных пациентов |
-| POST /auth/request | public | `{phone}` → challengeId, expiresIn; demoCode только в демо |
+| POST /auth/request | public | `{phone,locale?}` → challengeId, expiresIn. Telegram возвращает channel и telegramUrl. Локальный код доступен в демо без Telegram и на штатных демо-аккаунтах |
 | POST /auth/verify | public | `{phone,challengeId,code}` → user и session cookie |
+| POST /auth/telegram/request | public | Одноразовый запрос на пять минут. Возвращает ссылку бота, девять цифр для другого устройства, комбинацию для сверки и отдельный секрет вкладки |
+| POST /auth/telegram/status | инициатор | `{secret}` → pending или approved с последними четырьмя цифрами номера |
+| POST /auth/telegram/finish | инициатор | `{secret}` → сессия пациента после подтверждения в боте. Запрос расходуется однократно |
+| POST /auth/telegram/cancel | инициатор | `{secret}` закрывает запрос |
 | POST /auth/logout | session | `{}`; удаляет текущую сессию |
 | GET /me | public | user или null; role назначается сервером |
 | POST /bookings | patient | Бронирование, HTTP 201; конфликт 409 |
 | GET /bookings/:id | owner patient | Собственное подтверждение; чужой ID → 404 |
 | PATCH /bookings/:id/notifications | owner patient | `{enabled:false}` — opt-out |
 | POST /telegram/link | patient | `{}` → available, одноразовый url; начать чат за 5 минут |
-| DELETE /telegram/link | patient | `{}`; отключение, отмена Telegram outbox |
+| GET /telegram/preferences | patient | Состояние привязки кабинета и подписки на уведомления |
+| PUT /telegram/preferences | patient | `{enabled}` включает уведомления для привязанного чата или отключает их |
+| DELETE /telegram/link | patient | Отключает Telegram, удаляет привязку кабинета, аннулирует запросы входа и отменяет ожидающие уведомления Telegram |
 | GET /staff/bookings?date=... | receptionist/doctor | Врач видит только свои приёмы |
 | PATCH /staff/bookings/:id | receptionist | Статус или перенос; обязательна expectedUpdatedAt |
 | PUT /staff/schedules | receptionist | Отдельный день врача; проверяет существующие записи |

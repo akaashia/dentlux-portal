@@ -7,6 +7,8 @@ import {
   CalendarDays,
   MapPin,
   Clock3,
+  Phone,
+  Mail,
   Menu,
   X,
   Sparkles,
@@ -20,9 +22,13 @@ import {
 } from 'lucide-react';
 import { LocaleContext, messages, errors } from './i18n';
 import { api } from './api';
+import { clearSchedule } from './scheduleCache';
 import { Avatar, Button, Dialog, ErrorMessage, PhoneAuth } from './components';
 import Booking from './Booking';
 import Workspace from './Workspace';
+import Assistant from './Assistant';
+import TelegramLogin from './TelegramLogin';
+import TelegramPreferences from './TelegramPreferences';
 
 function Logo() {
   return (
@@ -50,6 +56,32 @@ const serviceIcons = {
   shield: ShieldCheck,
   heart: Heart,
 };
+
+function AreaMap({ location, locale, t }) {
+  const { latitude, longitude, address } = location;
+  const query = new URLSearchParams({
+    bbox: [longitude - 0.006, latitude - 0.0025, longitude + 0.006, latitude + 0.0025].join(','),
+    layer: 'mapnik',
+    marker: `${latitude},${longitude}`,
+  });
+  return (
+    <div className="contact-map">
+      <iframe
+        src={`https://www.openstreetmap.org/export/embed.html?${query}`}
+        title={`${t.mapTitle} — ${address[locale]}`}
+        loading="lazy"
+      />
+      <a
+        href={`https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t.mapLink}
+        <ArrowUpRight size={16} />
+      </a>
+    </div>
+  );
+}
 
 export default function App() {
   const [locale, setLocale] = useState(() => localStorage.getItem('dentlux-locale') || 'ru');
@@ -87,6 +119,7 @@ export default function App() {
         if (active) {
           setCatalog(data);
           setUser(me.user);
+          if (!me.user) clearSchedule();
         }
       })
       .catch((e) => {
@@ -103,10 +136,30 @@ export default function App() {
     socket.onmessage = () => window.dispatchEvent(new Event('dentlux:availability'));
     return () => socket.close();
   }, []);
+  useEffect(() => {
+    if (!catalog) return;
+    function openBookingLink() {
+      if (location.hash === '#login' && catalog.telegramOtp) {
+        setLogin('patient');
+        history.replaceState(null, '', location.pathname + location.search);
+        return;
+      }
+      const doctorId = new URLSearchParams(location.hash.slice(1)).get('book');
+      if (catalog.doctors.some((d) => d.id === doctorId)) {
+        setBooking({ doctorId });
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+    }
+    openBookingLink();
+    window.addEventListener('hashchange', openBookingLink);
+    return () => window.removeEventListener('hashchange', openBookingLink);
+  }, [catalog]);
   async function logout() {
+    clearSchedule();
     try {
       await api('/auth/logout', { method: 'POST', body: {} });
       setUser(null);
+      setLogin(false);
       setWorkspace(false);
       setActionError(null);
     } catch (e) {
@@ -136,6 +189,7 @@ export default function App() {
       )}
       {workspace && user && catalog ? (
         <Workspace
+          key={user.id}
           catalog={catalog}
           user={user}
           onBack={() => setWorkspace(false)}
@@ -146,13 +200,6 @@ export default function App() {
         />
       ) : (
         <>
-          {catalog?.demo && (
-            <div className="demo-banner">
-              <span className="demo-dot" />
-              <strong>{t.demo}</strong>
-              <span>{t.demoText}</span>
-            </div>
-          )}
           <header className="site-header">
             <div className="container header-inner">
               <Logo />
@@ -174,7 +221,7 @@ export default function App() {
                     <button
                       className="staff-link"
                       onClick={() =>
-                        user.role === 'patient' ? setLogin(true) : setWorkspace(true)
+                        user.role === 'patient' ? setLogin('patient') : setWorkspace(true)
                       }
                     >
                       <LayoutDashboard size={15} />
@@ -188,11 +235,11 @@ export default function App() {
                   <button
                     className="staff-link"
                     onClick={() => {
-                      setLogin(true);
+                      setLogin(catalog?.telegramOtp ? 'patient' : 'staff');
                       setLoginError('');
                     }}
                   >
-                    {t.staff}
+                    {catalog?.telegramOtp ? t.signIn : t.staff}
                     <ArrowUpRight size={14} />
                   </button>
                 )}
@@ -459,44 +506,37 @@ export default function App() {
                   <div>
                     <p className="eyebrow">DENTLUX · ASTANA</p>
                     <h2>{t.addressTitle}</h2>
-                    <p className="contact-intro">{t.contactText}</p>
                     <div className="contact-row">
                       <MapPin size={23} />
                       <div>
-                        <span>{t.addressLabel}</span>
-                        <strong>{catalog.clinic.address[safeLocale]}</strong>
+                        <span>{t.locationReference}</span>
+                        <strong>{catalog.clinic.locationReference.address[safeLocale]}</strong>
                       </div>
                     </div>
                     <div className="contact-row">
                       <Clock3 size={23} />
                       <div>
                         <span>{t.hours}</span>
-                        <strong>{t.hoursValue}</strong>
+                        <strong>{catalog.clinic.hours[safeLocale]}</strong>
                         <small>{t.break}</small>
                       </div>
                     </div>
-                    <p className="fine">{t.phoneUnset}</p>
-                  </div>
-                  <div className="map-illustration">
-                    <div className="map-grid" />
-                    <div className="map-park" />
-                    <span className="map-street">МӘҢГІЛІК ЕЛ</span>
-                    <div className="map-marker">
-                      <span>
-                        <MapPin size={29} />
-                      </span>
-                      <strong>DentLux</strong>
-                      <small>26</small>
+                    <div className="contact-row">
+                      <Phone size={23} />
+                      <div>
+                        <span>{t.phone}</span>
+                        <strong>{catalog.clinic.contactPhone}</strong>
+                      </div>
                     </div>
-                    <a
-                      href="https://www.google.com/maps/search/?api=1&query=Astana+Mangilik+El+26"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {t.mapLink}
-                      <ArrowUpRight size={16} />
-                    </a>
+                    <div className="contact-row">
+                      <Mail size={23} />
+                      <div>
+                        <span>{t.contactEmail}</span>
+                        <strong>{catalog.clinic.contactEmail}</strong>
+                      </div>
+                    </div>
                   </div>
+                  <AreaMap location={catalog.clinic.locationReference} locale={safeLocale} t={t} />
                 </section>
               </>
             )}
@@ -514,6 +554,7 @@ export default function App() {
               <ArrowUpRight size={14} />
             </button>
           </footer>
+          {catalog?.assistantAvailable && <Assistant onBook={() => setBooking({})} />}
         </>
       )}
       {booking && catalog && (
@@ -528,13 +569,30 @@ export default function App() {
         />
       )}
       {login && (
-        <Dialog title={t.loginTitle} onClose={() => setLogin(false)} className="login-dialog">
-          <p className="dialog-subtitle">{t.loginText}</p>
+        <Dialog
+          title={login === 'patient' ? t.patientAccount : t.loginTitle}
+          onClose={() => setLogin(false)}
+          className="login-dialog"
+        >
+          {login === 'staff' && <p className="dialog-subtitle">{t.loginText}</p>}
           {user ? (
             <div className="notice">
               <p>
                 {t[user.role]} · {user.phone}
               </p>
+              {user.role === 'patient' && (
+                <>
+                  <Button
+                    onClick={() => {
+                      setLogin(false);
+                      setBooking({});
+                    }}
+                  >
+                    {t.book}
+                  </Button>
+                  {catalog?.telegramAvailable && <TelegramPreferences />}
+                </>
+              )}
               {user.role !== 'patient' && (
                 <Button
                   onClick={() => {
@@ -550,11 +608,30 @@ export default function App() {
                 {t.logout}
               </Button>
             </div>
+          ) : login === 'patient' ? (
+            <>
+              <TelegramLogin onUser={setUser} />
+              <details className="phone-alternative">
+                <summary>{t.loginByPhone}</summary>
+                <PhoneAuth onUser={setUser} demo={catalog?.demo} telegram />
+              </details>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setLogin('staff');
+                  setLoginError('');
+                }}
+              >
+                {t.staff}
+              </button>
+            </>
           ) : (
             <PhoneAuth
               user={null}
               onUser={setUser}
               initialPhone={demoPhone}
+              staff
               demo={catalog?.demo}
               onComplete={(u) => {
                 if (u.role === 'patient') setLoginError(t.staffOnly);
@@ -570,9 +647,9 @@ export default function App() {
               {loginError}
             </p>
           )}
-          {catalog?.demo && !user && (
+          {login === 'staff' && catalog?.demo && !user && (
             <div className="demo-accounts">
-              <p>{t.demoAccounts}</p>
+              <p>{t.quickAccess}</p>
               {[
                 ['receptionist', '01'],
                 ['doctor', '02'],
