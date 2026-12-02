@@ -81,6 +81,8 @@ export function createApp(db, config, onAvailabilityChange = () => {}) {
   if (config.demo) {
     origins.add('http://127.0.0.1:5173');
     origins.add('http://localhost:5173');
+    origins.add(`http://127.0.0.1:${config.port}`);
+    origins.add(`http://localhost:${config.port}`);
   }
   app.use('/api', (req, _res, next) => {
     limit(`api:${req.ip}`, 5000);
