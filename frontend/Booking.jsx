@@ -32,9 +32,9 @@ export default function Booking({
       catalog.doctors.find((d) => d.services.includes(initial?.serviceId || catalog.services[0].id))
         .id,
   );
-  const [date, setDate] = useState(localDate()),
-    [time, setTime] = useState(''),
-    [step, setStep] = useState(0);
+  const [date, setDate] = useState(initial?.date || localDate()),
+    [time, setTime] = useState(initial?.time || ''),
+    [step, setStep] = useState(initial?.date ? 1 : 0);
   const [name, setName] = useState(''),
     [consent, setConsent] = useState(false),
     [notify, setNotify] = useState(true);

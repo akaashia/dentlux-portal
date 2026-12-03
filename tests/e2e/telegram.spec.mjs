@@ -42,7 +42,7 @@ test('patient can switch devices, approve Telegram login and continue the select
   await page.keyboard.press('Escape');
   await page.goto('/#book=arman');
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading', { name: 'Время позаботиться о себе' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Запись на приём' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Продолжить' }).click();
   let date = addDays(localDate(), 1);
   if (new Date(date + 'T12:00:00+05:00').getUTCDay() === 0) date = addDays(date, 1);

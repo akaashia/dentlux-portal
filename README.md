@@ -141,3 +141,7 @@ dentlux-portal/
 ├── docker-compose.yml    # Docker контейнерлерінің конфигурациясы
 └── README.md
 ```
+
+### Сайттағы фотосуреттер
+
+Көрнекі материалдар [Pexels лицензиясы](https://www.pexels.com/license/) бойынша қолданылады. [Қабылдау](https://www.pexels.com/photo/a-dentist-checking-the-woman-s-teeth-4270376/) суретінің авторы — Cedric Fauntleroy, [кабинет](https://www.pexels.com/photo/a-dental-equipment-in-the-clinic-6812453/) суретінің авторы — Pavel Danilyuk. Фотосуреттер DentLux қызметкерлері мен нақты кабинетін көрсетпейді.
