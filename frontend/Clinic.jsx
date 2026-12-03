@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ChevronDown, MapPin } from 'lucide-react';
 import { api, localDate, shiftDate } from './api';
-import { useLocale } from './i18n';
+import { useLocale, clinicDate } from './i18n';
 import { Button } from './components';
 
 const money = (value) => value.toLocaleString('ru-RU') + ' ₸';
@@ -48,11 +48,7 @@ function Availability({ doctor, book }) {
     };
   }, [doctor.id]);
   const date =
-    next &&
-    new Date(next.date + 'T12:00:00+05:00').toLocaleDateString(
-      locale === 'ru' ? 'ru-RU' : 'kk-KZ',
-      { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'Asia/Almaty' },
-    );
+    next && clinicDate(next.date, locale, { day: 'numeric', month: 'short', weekday: 'short' });
   const options = { doctorId: doctor.id, serviceId: 'consultation' };
   return (
     <div className="clinic-times">

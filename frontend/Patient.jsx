@@ -11,7 +11,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { api, downloadCalendar, localDate } from './api';
-import { useLocale } from './i18n';
+import { useLocale, clinicDate } from './i18n';
 import { Avatar, Button, Dialog, DateSlots, ErrorMessage } from './components';
 import TelegramPreferences from './TelegramPreferences';
 import './patient.css';
@@ -73,10 +73,12 @@ export default function Patient({ catalog, user, onUser, setLocale, onBook, onLo
   function visit(b, featured = false) {
     const doctor = catalog.doctors.find((d) => d.id === b.doctorId),
       service = catalog.services.find((s) => s.id === b.serviceId);
-    const date = new Date(b.date + 'T12:00Z').toLocaleDateString(
-      locale === 'kk' ? 'kk-KZ' : 'ru-RU',
-      { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Almaty' },
-    );
+    const date = clinicDate(b.date, locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
     const r = b.request;
     return (
       <article key={b.id} className={'pc-visit ' + (featured ? 'pc-next' : '')}>

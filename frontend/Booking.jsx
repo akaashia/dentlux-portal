@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Printer,
 } from 'lucide-react';
-import { useLocale } from './i18n';
+import { useLocale, clinicDate } from './i18n';
 import { api, localDate, downloadCalendar } from './api';
 import { Dialog, Button, Avatar, DateSlots, PhoneAuth, ErrorMessage } from './components';
 import TelegramLogin from './TelegramLogin';
@@ -102,11 +102,7 @@ export default function Booking({
       {time && (
         <p className="summary-date">
           <CalendarDays size={16} />
-          {new Intl.DateTimeFormat(locale === 'ru' ? 'ru-RU' : 'kk-KZ', {
-            day: 'numeric',
-            month: 'long',
-            timeZone: 'Asia/Almaty',
-          }).format(new Date(`${date}T12:00:00+05:00`))}
+          {clinicDate(date, locale, { day: 'numeric', month: 'long' })}
           <span>· {time}</span>
         </p>
       )}

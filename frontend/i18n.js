@@ -556,3 +556,25 @@ export const errors = {
     DEFAULT: 'Әрекет орындалмады. Қайталап көріңіз.',
   },
 };
+
+// Some Chromium builds fall back to English weekdays and M01 … M12 for kk-KZ.
+const months =
+  'қаңтар ақпан наурыз сәуір мамыр маусым шілде тамыз қыркүйек қазан қараша желтоқсан'.split(' ');
+const shortMonths = 'қаң ақп нау сәу мам мау шіл там қыр қаз қар жел'.split(' ');
+const weekdays = 'жексенбі дүйсенбі сейсенбі сәрсенбі бейсенбі жұма сенбі'.split(' ');
+const shortDays = 'Жс Дс Сс Ср Бс Жм Сб'.split(' ');
+export function clinicDate(iso, locale, options) {
+  const day = new Date(iso + 'T12:00:00Z');
+  if (locale !== 'kk')
+    return day.toLocaleDateString('ru-RU', { ...options, timeZone: 'Asia/Almaty' });
+  const weekday =
+    options.weekday && (options.weekday === 'long' ? weekdays : shortDays)[day.getUTCDay()];
+  const date = [
+    options.year && day.getUTCFullYear() + ' ж.',
+    options.day && day.getUTCDate(),
+    options.month && (options.month === 'long' ? months : shortMonths)[day.getUTCMonth()],
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return [weekday, date].filter(Boolean).join(', ');
+}

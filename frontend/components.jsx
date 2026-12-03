@@ -8,7 +8,7 @@ import {
   CalendarDays,
   Clock3,
 } from 'lucide-react';
-import { useLocale } from './i18n';
+import { useLocale, clinicDate } from './i18n';
 import { api, localDate, shiftDate } from './api';
 
 export function Button({ children, variant = 'primary', busy, className = '', ...props }) {
@@ -267,11 +267,7 @@ export function DateSlots({ doctorId, date, setDate, time, setTime }) {
       window.removeEventListener('dentlux:availability', onChange);
     };
   }, []);
-  const format = (day, options) =>
-    new Intl.DateTimeFormat(locale === 'ru' ? 'ru-RU' : 'kk-KZ', {
-      timeZone: 'Asia/Almaty',
-      ...options,
-    }).format(new Date(`${day}T12:00:00+05:00`));
+  const format = (day, options) => clinicDate(day, locale, options);
   return (
     <div className="date-slots">
       <h3>{t.selectDate}</h3>

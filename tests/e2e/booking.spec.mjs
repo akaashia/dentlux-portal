@@ -148,6 +148,9 @@ test('Kazakh localization, mobile layout, empty day and keyboard dialog close', 
   await page.getByRole('button', { name: 'ҚАЗ', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Астанадағы стоматология' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.locator('.clinic-times > span').first()).toHaveText(
+    /^(Дс|Сс|Ср|Бс|Жм|Сб|Жс), \d{1,2} [а-яәіңғүұқөһ]+$/u,
+  );
   await page.screenshot({ path: '.work/screenshots/mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'Қабылдауға жазылу', exact: true }).first().click();
   const dialog = page.getByRole('dialog');
