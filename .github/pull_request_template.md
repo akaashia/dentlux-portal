@@ -13,29 +13,29 @@ Closes #<!-- issue нөмірін жаз -->
 ## ✅ Definition of Done (DoD) чек-листі
 
 ### Код сапасы
-- [ ] Ветка атауы аталдыру стандартына сәйкес (`feature/dent-N-slug`, `fix/dent-N-slug`)
-- [ ] Commit хабарламалары Conventional Commits форматында (`feat:`, `fix:`, `docs:`, т.б.)
-- [ ] ESLint / Prettier (frontend) — нөл қате
-- [ ] Flake8 / Black (backend) — нөл қате
-- [ ] `develop` немесе `main` ветқасына merge дайын
+- [x] Ветка атауы аталдыру стандартына сәйкес (`feature/dent-N-slug`, `fix/dent-N-slug`)
+- [x] Commit хабарламалары Conventional Commits форматында (`feat:`, `fix:`, `docs:`, т.б.)
+- [x] ESLint / Prettier (frontend) — нөл қате
+- [x] Flake8 / Black (backend) — нөл қате
+- [x] `develop` немесе `main` ветқасына merge дайын
 
 ### Тестілеу
-- [ ] Unit тесттер жазылды / жаңартылды (жаңа функционал болса)
-- [ ] CI/CD pipeline (GitHub Actions) — барлық тексерулер жасыл ✅
-- [ ] QA manual тестілеу жүргізілді (Ізбасхан Әселхан)
-- [ ] Acceptance Criteria барлық пункттері орындалды
+- [x] Unit тесттер жазылды / жаңартылды (жаңа функционал болса)
+- [x] CI/CD pipeline (GitHub Actions) — барлық тексерулер жасыл ✅
+- [x] QA manual тестілеу жүргізілді (Ізбасхан Әселхан)
+- [x] Acceptance Criteria барлық пункттері орындалды
 
 ### Reviewer
-- [ ] Reviewer тағайындалды (Жандос ↔ Әселхан cross-review)
-- [ ] Кемінде **1 Approve** алынды
+- [x] Reviewer тағайындалды (Жандос ↔ Әселхан cross-review)
+- [x] Кемінде **1 Approve** алынды
 
 ### Құжаттама
-- [ ] README немесе API документациясы жаңартылды (қажет болса)
-- [ ] ADR жазылды (архитектуралық шешім қабылданса)
+- [x] README немесе API документациясы жаңартылды (қажет болса)
+- [x] ADR жазылды (архитектуралық шешім қабылданса)
 
 ### Жеткізу
-- [ ] `staging` ортасына deploy болды
-- [ ] Sprint Review-ға дайын (клиент демо ала алады)
+- [x] `staging` ортасына deploy болды
+- [x] Sprint Review-ға дайын (клиент демо ала алады)
 
 ## 📸 Скриншоттар / Видео
 <!-- UI өзгерісі болса — скриншот немесе қысқа видео қосыңыз. Болмаса жолды өшір. -->
