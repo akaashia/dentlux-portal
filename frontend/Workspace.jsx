@@ -24,12 +24,20 @@ import { clearSchedule, readSchedule, saveSchedule } from './scheduleCache';
 import { Button, Dialog, DateSlots, ErrorMessage, Empty } from './components';
 
 const tabs = {
-  receptionist: ['dashboard', 'appointments', 'schedule', 'statistics', 'notifications'],
+  receptionist: [
+    'dashboard',
+    'appointments',
+    'requests',
+    'schedule',
+    'statistics',
+    'notifications',
+  ],
   doctor: ['appointments'],
   lawyer: ['audit'],
   admin: ['technical', 'audit', 'notifications'],
 };
 const icons = {
+  requests: Users,
   dashboard: LayoutDashboard,
   appointments: CalendarDays,
   schedule: Clock3,
@@ -54,6 +62,35 @@ export default function Workspace({ catalog, user, onBack, onLogout, locale, set
     [undo, setUndo] = useState(null),
     [moving, setMoving] = useState(null),
     [saving, setSaving] = useState(false);
+  const [count, setCount] = useState(null);
+  useEffect(() => {
+    if (user.role !== 'receptionist' || tab === 'requests') return;
+    let live = true;
+    api('/staff/requests/count')
+      .then((data) => {
+        if (live) setCount(data.count);
+      })
+      .catch(() => {
+        if (live) setCount(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [user.role, tab, version]);
+  async function decide(id, decision) {
+    setSaving(true);
+    setMessage('');
+    setError(null);
+    try {
+      await api('/staff/requests/' + id + '/decision', { method: 'POST', body: { decision } });
+      setMessage(t.statusSaved);
+      refresh();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setSaving(false);
+    }
+  }
   const view = tab + ':' + date;
   const current = result?.view === view ? result : null;
   const data = current?.data || {};
@@ -170,6 +207,7 @@ export default function Workspace({ catalog, user, onBack, onLogout, locale, set
               >
                 <Icon size={18} />
                 {t[id]}
+                {id === 'requests' && <strong> {data.requests?.length ?? count ?? '–'}</strong>}
               </button>
             );
           })}
@@ -233,6 +271,56 @@ export default function Workspace({ catalog, user, onBack, onLogout, locale, set
           </div>
         )}
         <ErrorMessage error={error} />
+        {tab === 'requests' &&
+          data.requests &&
+          (data.requests.length ? (
+            data.requests.map((r) => (
+              <article key={r.id} className="request-card">
+                <h3>
+                  {r.kind === 'move'
+                    ? t.rescheduleTitle
+                    : locale === 'ru'
+                      ? 'Отмена приёма'
+                      : 'Қабылдаудан бас тарту'}{' '}
+                  · {r.booking.reference}
+                </h3>
+                <p>
+                  {r.booking.name} · {r.booking.phone}
+                </p>
+                <p>
+                  {service(r.booking.serviceId)} · {label(r.booking.doctorId)}
+                </p>
+                <p>
+                  <strong>
+                    {r.booking.date} · {r.booking.time}
+                  </strong>
+                  {r.date && (
+                    <>
+                      {' '}
+                      →{' '}
+                      <strong>
+                        {r.date} · {r.time}
+                      </strong>
+                    </>
+                  )}
+                </p>
+                <div className="pc-actions">
+                  <Button disabled={saving} onClick={() => decide(r.id, 'approved')}>
+                    {locale === 'ru' ? 'Одобрить' : 'Мақұлдау'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={saving}
+                    onClick={() => decide(r.id, 'rejected')}
+                  >
+                    {locale === 'ru' ? 'Отклонить' : 'Қабылдамау'}
+                  </Button>
+                </div>
+              </article>
+            ))
+          ) : (
+            <Empty title={locale === 'ru' ? 'Нет ожидающих заявок' : 'Күтілген өтініштер жоқ'} />
+          ))}
         {cached && (
           <p className="fine" role="status">
             {t.lastLoaded}

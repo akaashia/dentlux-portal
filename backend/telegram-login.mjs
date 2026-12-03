@@ -120,6 +120,7 @@ export async function consumeLogin(tx, crypto, secret) {
 }
 
 export async function forgetIdentity(tx, userId) {
+  await tx.query('DELETE FROM telegram_dialogs WHERE user_id=$1', [userId]);
   const [identity] = await tx.query(
     'DELETE FROM telegram_identities WHERE user_id=$1 RETURNING chat_hash',
     [userId],

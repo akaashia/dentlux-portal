@@ -4,8 +4,8 @@ import { api } from './api';
 import { useLocale } from './i18n';
 import { Button, ErrorMessage } from './components';
 
-export default function TelegramPreferences() {
-  const { t } = useLocale();
+export default function TelegramPreferences({ allowDisconnect = false, onChange }) {
+  const { t, locale } = useLocale();
   const [prefs, setPrefs] = useState(null),
     [url, setUrl] = useState(''),
     [error, setError] = useState(null),
@@ -41,11 +41,34 @@ export default function TelegramPreferences() {
           body: { enabled: !prefs.enabled },
         });
         setPrefs({ ...prefs, ...result });
+        onChange?.();
         setUrl('');
       } else {
         const link = await api('/telegram/link', { method: 'POST', body: {} });
         if (link.available) setUrl(link.url);
       }
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function disconnect() {
+    if (
+      !window.confirm(
+        locale === 'ru'
+          ? 'Отключить вход и уведомления через Telegram?'
+          : 'Telegram арқылы кіруді және хабарламаларды өшіру керек пе?',
+      )
+    )
+      return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/telegram/link', { method: 'DELETE', body: {} });
+      setPrefs({ identity: false, enabled: false });
+      setUrl('');
+      onChange?.();
     } catch (e) {
       setError(e);
     } finally {
@@ -74,6 +97,11 @@ export default function TelegramPreferences() {
             </Button>
           )}
         </>
+      )}
+      {allowDisconnect && (prefs?.identity || prefs?.enabled) && (
+        <button type="button" className="text-button" disabled={busy} onClick={disconnect}>
+          {locale === 'ru' ? 'Отключить Telegram' : 'Telegram байланысын үзу'}
+        </button>
       )}
       <ErrorMessage error={error} />
     </div>

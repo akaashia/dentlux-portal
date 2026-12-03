@@ -28,7 +28,7 @@ import Booking from './Booking';
 import Workspace from './Workspace';
 import Assistant from './Assistant';
 import TelegramLogin from './TelegramLogin';
-import TelegramPreferences from './TelegramPreferences';
+import Patient from './Patient';
 
 function Logo() {
   return (
@@ -154,10 +154,26 @@ export default function App() {
     window.addEventListener('hashchange', openBookingLink);
     return () => window.removeEventListener('hashchange', openBookingLink);
   }, [catalog]);
+  const [account, setAccount] = useState(location.hash === '#account');
+  useEffect(() => {
+    const sync = () => {
+      setAccount(location.hash === '#account');
+      if (location.hash === '#account') window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  function signedIn(u) {
+    setUser(u);
+    setLogin(false);
+    if (u.role === 'patient') location.hash = 'account';
+    else setWorkspace(true);
+  }
   async function logout() {
     clearSchedule();
     try {
       await api('/auth/logout', { method: 'POST', body: {} });
+      if (location.hash === '#account') location.hash = '';
       setUser(null);
       setLogin(false);
       setWorkspace(false);
@@ -187,7 +203,17 @@ export default function App() {
           <ErrorMessage error={actionError} />
         </div>
       )}
-      {workspace && user && catalog ? (
+      {account && user?.role === 'patient' && catalog ? (
+        <Patient
+          user={user}
+          onUser={setUser}
+          catalog={catalog}
+          setLocale={setLocale}
+          onBook={setBooking}
+          onLogout={logout}
+          logo={<Logo />}
+        />
+      ) : workspace && user && catalog ? (
         <Workspace
           key={user.id}
           catalog={catalog}
@@ -221,27 +247,40 @@ export default function App() {
                     <button
                       className="staff-link"
                       onClick={() =>
-                        user.role === 'patient' ? setLogin('patient') : setWorkspace(true)
+                        user.role === 'patient' ? (location.hash = 'account') : setWorkspace(true)
                       }
                     >
                       <LayoutDashboard size={15} />
-                      {user.role === 'patient' ? t.signedIn : t.workspace}
+                      {user.role === 'patient' ? t.patientAccount : t.workspace}
                     </button>
                     <button className="icon-button logout" onClick={logout} aria-label={t.logout}>
                       <LogOut size={17} />
                     </button>
                   </>
                 ) : (
-                  <button
-                    className="staff-link"
-                    onClick={() => {
-                      setLogin(catalog?.telegramOtp ? 'patient' : 'staff');
-                      setLoginError('');
-                    }}
-                  >
-                    {catalog?.telegramOtp ? t.signIn : t.staff}
-                    <ArrowUpRight size={14} />
-                  </button>
+                  <>
+                    {!catalog?.telegramOtp && (
+                      <button
+                        className="staff-link"
+                        aria-label={t.signIn}
+                        onClick={() => setLogin('patient')}
+                      >
+                        <LayoutDashboard size={15} />
+                        {t.signIn}
+                      </button>
+                    )}
+                    <button
+                      className={catalog?.telegramOtp ? 'staff-link' : 'staff-link staff-desktop'}
+                      aria-label={catalog?.telegramOtp ? t.signIn : t.staff}
+                      onClick={() => {
+                        setLogin(catalog?.telegramOtp ? 'patient' : 'staff');
+                        setLoginError('');
+                      }}
+                    >
+                      {catalog?.telegramOtp ? t.signIn : t.staff}
+                      <ArrowUpRight size={14} />
+                    </button>
+                  </>
                 )}
                 <button
                   className="icon-button menu-toggle"
@@ -564,7 +603,10 @@ export default function App() {
           onUser={setUser}
           onLogout={logout}
           initial={booking}
-          onClose={() => setBooking(null)}
+          onClose={() => {
+            setBooking(null);
+            window.dispatchEvent(new Event('dentlux:availability'));
+          }}
           openPrivacy={() => setPrivacy(true)}
         />
       )}
@@ -585,12 +627,11 @@ export default function App() {
                   <Button
                     onClick={() => {
                       setLogin(false);
-                      setBooking({});
+                      location.hash = 'account';
                     }}
                   >
-                    {t.book}
+                    {t.patientAccount}
                   </Button>
-                  {catalog?.telegramAvailable && <TelegramPreferences />}
                 </>
               )}
               {user.role !== 'patient' && (
@@ -610,11 +651,17 @@ export default function App() {
             </div>
           ) : login === 'patient' ? (
             <>
-              <TelegramLogin onUser={setUser} />
-              <details className="phone-alternative">
-                <summary>{t.loginByPhone}</summary>
-                <PhoneAuth onUser={setUser} demo={catalog?.demo} telegram />
-              </details>
+              {catalog?.telegramOtp ? (
+                <>
+                  <TelegramLogin onUser={signedIn} />
+                  <details className="phone-alternative">
+                    <summary>{t.loginByPhone}</summary>
+                    <PhoneAuth onUser={signedIn} demo={catalog?.demo} telegram />
+                  </details>
+                </>
+              ) : (
+                <PhoneAuth onUser={signedIn} demo={catalog?.demo} />
+              )}
               <button
                 type="button"
                 className="text-button"

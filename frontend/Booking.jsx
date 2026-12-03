@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ArrowRight,
   ArrowLeft,
@@ -43,6 +43,9 @@ export default function Booking({
     [booking, setBooking] = useState(null);
   const service = catalog.services.find((s) => s.id === serviceId),
     doctor = catalog.doctors.find((d) => d.id === doctorId);
+  useEffect(() => {
+    if (user?.role === 'patient' && user.name && user.name !== 'Пациент') setName(user.name);
+  }, [user?.id, user?.name, user?.role]);
   function changeService(id) {
     setServiceId(id);
     setTime('');
@@ -60,6 +63,7 @@ export default function Booking({
           body: { serviceId, doctorId, date, time, name, consent, notify },
         }),
       );
+      if (user.name === 'Пациент' || !user.name) onUser({ ...user, name: name.trim() });
     } catch (e) {
       setError(e);
       if (e.code === 'SLOT_UNAVAILABLE') {
