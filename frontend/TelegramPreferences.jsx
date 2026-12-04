@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Send } from 'lucide-react';
+import { BellOff, BellRing, Unlink, RefreshCw, Send } from 'lucide-react';
 import { api } from './api';
 import { useLocale } from './i18n';
 import { Button, ErrorMessage } from './components';
@@ -83,16 +83,18 @@ export default function TelegramPreferences({ allowDisconnect = false, onChange 
           {url ? (
             <>
               <a className="btn btn-secondary" href={url} target="_blank" rel="noreferrer">
+                <Send size={18} />
                 {t.openTelegram}
               </a>
               <p className="fine">{t.telegramInstructions}</p>
               <button type="button" className="text-button" onClick={change} disabled={busy}>
+                <RefreshCw size={16} />
                 {t.retry}
               </button>
             </>
           ) : (
             <Button type="button" busy={busy} variant="secondary" onClick={change}>
-              <Send size={16} />
+              {prefs.enabled ? <BellOff size={18} /> : <BellRing size={18} />}
               {prefs.enabled ? t.turnOffTelegram : t.turnOnTelegram}
             </Button>
           )}
@@ -100,6 +102,7 @@ export default function TelegramPreferences({ allowDisconnect = false, onChange 
       )}
       {allowDisconnect && (prefs?.identity || prefs?.enabled) && (
         <button type="button" className="text-button" disabled={busy} onClick={disconnect}>
+          <Unlink size={16} />
           {locale === 'ru' ? 'Отключить Telegram' : 'Telegram байланысын үзу'}
         </button>
       )}

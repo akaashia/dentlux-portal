@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
+  X,
+  CalendarCheck,
   LayoutDashboard,
   CalendarDays,
   Clock3,
@@ -262,6 +264,7 @@ export default function Workspace({ catalog, user, onBack, onLogout, locale, set
               />
             </label>
             <Button variant="secondary" onClick={() => setDate(localDate())}>
+              <CalendarCheck size={18} />
               {t.today}
             </Button>
             <span>
@@ -306,6 +309,7 @@ export default function Workspace({ catalog, user, onBack, onLogout, locale, set
                 </p>
                 <div className="pc-actions">
                   <Button disabled={saving} onClick={() => decide(r.id, 'approved')}>
+                    <Check size={18} />
                     {locale === 'ru' ? 'Одобрить' : 'Мақұлдау'}
                   </Button>
                   <Button
@@ -313,6 +317,7 @@ export default function Workspace({ catalog, user, onBack, onLogout, locale, set
                     disabled={saving}
                     onClick={() => decide(r.id, 'rejected')}
                   >
+                    <X size={18} />
                     {locale === 'ru' ? 'Отклонить' : 'Қабылдамау'}
                   </Button>
                 </div>

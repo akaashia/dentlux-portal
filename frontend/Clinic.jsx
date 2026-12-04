@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ChevronDown, MapPin } from 'lucide-react';
+import {
+  CalendarPlus,
+  CalendarDays,
+  Clock3,
+  ClipboardPlus,
+  ChevronDown,
+  MapPin,
+} from 'lucide-react';
 import { api, localDate, shiftDate } from './api';
 import { useLocale, clinicDate } from './i18n';
 import { Button } from './components';
@@ -74,8 +81,8 @@ function Availability({ doctor, book }) {
         className="text-button"
         onClick={() => book({ ...options, date: next?.date || localDate() })}
       >
+        <CalendarDays size={17} />
         {t.fullSchedule}
-        <ArrowRight size={15} />
       </button>
     </div>
   );
@@ -103,15 +110,18 @@ export default function Clinic({ catalog, book, profile }) {
             </span>
           </div>
           <Button onClick={() => book({})}>
+            <CalendarPlus size={21} />
             {t.book}
-            <ArrowRight size={19} />
           </Button>
           <div className="clinic-location">
             <a href="#contacts">
               <MapPin size={17} />
               {clinic.locationReference.address[locale]}
             </a>
-            <span>{clinic.hours[locale]}</span>
+            <span>
+              <Clock3 size={16} />
+              {clinic.hours[locale]}
+            </span>
           </div>
         </div>
         <img
@@ -180,8 +190,8 @@ export default function Clinic({ catalog, book, profile }) {
                 aria-label={t.choose + ' — ' + s.name[locale]}
                 onClick={() => book({ serviceId: s.id })}
               >
+                <ClipboardPlus size={17} />
                 {t.choose}
-                <ArrowRight size={16} />
               </button>
             </article>
           ))}

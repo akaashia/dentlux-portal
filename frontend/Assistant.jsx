@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, MessageCircle, Send } from 'lucide-react';
+import { CalendarPlus, MessageCircle, Send } from 'lucide-react';
 import { api } from './api';
 import { Button, Dialog, ErrorMessage } from './components';
 import { useLocale } from './i18n';
@@ -125,8 +125,8 @@ export default function Assistant({ onBook }) {
               onBook();
             }}
           >
+            <CalendarPlus size={17} />
             {t.book}
-            <ArrowRight size={16} aria-hidden="true" />
           </button>
         </Dialog>
       )}

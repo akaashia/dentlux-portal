@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
+  ShieldCheck,
+  MessageSquareText,
+  Send,
+  RefreshCw,
   X,
-  ArrowRight,
   Check,
   LoaderCircle,
   AlertCircle,
@@ -16,6 +19,7 @@ export function Button({ children, variant = 'primary', busy, className = '', ..
     <button
       className={`btn btn-${variant} ${className}`}
       {...props}
+      aria-busy={Boolean(busy)}
       disabled={props.disabled || busy}
     >
       {busy && <LoaderCircle size={17} className="spin" />}
@@ -227,8 +231,14 @@ export function PhoneAuth({ user, onUser, initialPhone = '', demo, telegram, sta
       )}
       <ErrorMessage error={error} />
       <Button type="submit" busy={busy}>
+        {challenge ? (
+          <ShieldCheck size={19} />
+        ) : telegram ? (
+          <Send size={19} />
+        ) : (
+          <MessageSquareText size={19} />
+        )}
         {challenge ? t.verify : telegram ? t.sendTelegramCode : t.sendCode}
-        <ArrowRight size={17} />
       </Button>
     </form>
   );
@@ -314,6 +324,7 @@ export function DateSlots({ doctorId, date, setDate, time, setTime }) {
         <>
           <ErrorMessage error={error} />
           <Button variant="secondary" onClick={() => setVersion((v) => v + 1)}>
+            <RefreshCw size={17} />
             {t.retry}
           </Button>
         </>

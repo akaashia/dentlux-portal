@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
+  CalendarClock,
+  CalendarX2,
+  RotateCcw,
+  Save,
+  UserRoundPen,
+  RefreshCw,
   CalendarDays,
   CalendarPlus,
   ArrowLeft,
@@ -8,7 +14,6 @@ import {
   Send,
   UserRound,
   CheckCircle2,
-  Plus,
 } from 'lucide-react';
 import { api, downloadCalendar, localDate } from './api';
 import { useLocale, clinicDate } from './i18n';
@@ -128,12 +133,14 @@ export default function Patient({ catalog, user, onUser, setLocale, onBook, onLo
               {r?.status !== 'pending' && (
                 <>
                   <Button variant="secondary" onClick={() => setRequest({ b, kind: 'move' })}>
+                    <CalendarClock size={18} />
                     {t.reschedule}
                   </Button>
                   <button
                     className="text-button pc-red"
                     onClick={() => setRequest({ b, kind: 'cancel' })}
                   >
+                    <CalendarX2 size={17} />
                     {tr('Отменить', 'Бас тарту')}
                   </button>
                 </>
@@ -159,6 +166,7 @@ export default function Patient({ catalog, user, onUser, setLocale, onBook, onLo
               variant="secondary"
               onClick={() => onBook({ serviceId: b.serviceId, doctorId: b.doctorId })}
             >
+              <RotateCcw size={17} />
               {tr('Записаться повторно', 'Қайта жазылу')}
             </Button>
           )}
@@ -191,12 +199,17 @@ export default function Patient({ catalog, user, onUser, setLocale, onBook, onLo
             </h1>
           </div>
           <Button onClick={() => onBook({})}>
-            <Plus size={18} />
+            <CalendarPlus size={20} />
             {t.book}
           </Button>
         </div>
         <ErrorMessage error={error} />
-        {error && <Button onClick={refresh}>{t.retry}</Button>}
+        {error && (
+          <Button onClick={refresh}>
+            <RefreshCw size={17} />
+            {t.retry}
+          </Button>
+        )}
         {info && (
           <p className="pc-result" role="status">
             {info}
@@ -233,6 +246,7 @@ export default function Patient({ catalog, user, onUser, setLocale, onBook, onLo
                   </p>
                 )}
                 <Button variant="secondary" onClick={() => setEditing(true)}>
+                  <UserRoundPen size={18} />
                   {personal}
                 </Button>
                 <div className="pc-stats">
@@ -390,7 +404,10 @@ function ProfileForm({ title, profile, tr, onClose, onSaved }) {
           </select>
         </label>
         <ErrorMessage error={error} />
-        <Button busy={busy}>{t.save}</Button>
+        <Button busy={busy}>
+          <Save size={18} />
+          {t.save}
+        </Button>
       </form>
     </Dialog>
   );
@@ -433,6 +450,7 @@ function RequestForm({ b, kind, tr, onClose, onSaved }) {
       {move && <DateSlots {...{ doctorId: b.doctorId, date, setDate, time, setTime }} />}
       <ErrorMessage error={error} />
       <Button busy={busy} disabled={move && !time} onClick={submit}>
+        <Send size={18} />
         {tr('Отправить заявку', 'Өтініш жіберу')}
       </Button>
     </Dialog>

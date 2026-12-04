@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
 import {
+  BellOff,
+  LogOut,
+  CalendarCheck,
   ArrowRight,
   ArrowLeft,
   Check,
@@ -160,6 +163,7 @@ export default function Booking({
         </div>
         {notify && (
           <button className="text-button" disabled={busy} onClick={optOut}>
+            <BellOff size={17} />
             {t.notificationOff}
           </button>
         )}
@@ -247,6 +251,7 @@ export default function Booking({
                 <div className="notice">
                   <p>{t.patientOnly}</p>
                   <Button variant="secondary" onClick={onLogout}>
+                    <LogOut size={18} />
                     {t.logout}
                   </Button>
                 </div>
@@ -332,8 +337,8 @@ export default function Booking({
                 busy={busy}
                 disabled={!user || user.role !== 'patient' || !consent || name.trim().length < 2}
               >
+                <CalendarCheck size={19} />
                 {t.confirm}
-                <Check size={17} />
               </Button>
             )}
           </div>

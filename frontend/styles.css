@@ -1,5 +1,7 @@
 :root {
-  font-family: Inter, 'Segoe UI', Arial, sans-serif;
+  --font: 'Manrope Variable', 'Segoe UI', Arial, sans-serif;
+  font-family: var(--font);
+  font-weight: 460;
   color: #233d35;
   background: #fbfaf6;
   font-synthesis: none;
@@ -9,7 +11,6 @@
   --border: #e1e6dc;
   --cream: #f3f0e7;
   --sage: #e8ede2;
-  --serif: Georgia, 'Times New Roman', serif;
   font-size: 15px;
   line-height: 1.6;
 }
@@ -93,7 +94,7 @@ h3 {
   font-weight: 500;
 }
 h2 {
-  font: 500 clamp(29px, 3.1vw, 43px) / 1.2 var(--serif);
+  font: 680 clamp(29px, 3.1vw, 43px) / 1.2 var(--font);
   letter-spacing: -1.1px;
 }
 h3 {
@@ -124,18 +125,32 @@ strong {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 10px;
   border-radius: 8px;
   border: 1px solid transparent;
   padding: 14px 22px;
   min-height: 49px;
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 680;
   line-height: 1.4;
   transition:
     background 0.2s,
     transform 0.2s;
   white-space: normal;
+}
+.btn > svg,
+.text-button > svg,
+.staff-link > svg,
+.icon-button > svg {
+  flex: none;
+  stroke-width: 1.9;
+}
+.btn > .lucide:not(.spin) {
+  width: 19px;
+  height: 19px;
+}
+.btn[aria-busy='true'] > svg:not(.spin) {
+  display: none;
 }
 .btn-primary {
   background: var(--green);
@@ -181,6 +196,9 @@ strong {
   font-size: 13px;
   text-align: left;
   font-weight: 600;
+}
+.text-button {
+  font-weight: 650;
 }
 .text-button:hover {
   text-decoration: underline;
@@ -228,10 +246,10 @@ strong {
 .logo {
   display: inline-flex;
   align-items: center;
-  font-family: var(--serif);
+  font-family: var(--font);
   font-size: 29px;
-  font-weight: 600;
-  letter-spacing: -1.5px;
+  font-weight: 800;
+  letter-spacing: -1.45px;
   color: var(--green);
   line-height: 1;
 }
@@ -244,7 +262,7 @@ strong {
   width: 100%;
 }
 .logo-light {
-  font-weight: 400;
+  font-weight: 510;
 }
 .demo-banner {
   display: flex;
@@ -326,6 +344,27 @@ strong {
   background: none;
   font-size: 11px;
   font-weight: 550;
+}
+.site-header .staff-link {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid #bdcec5;
+  border-radius: 8px;
+  gap: 8px;
+  color: var(--green);
+  font-weight: 650;
+}
+.site-header .staff-link:hover {
+  background: #e7eee8;
+  border-color: #96afa3;
+}
+.site-header .staff-link.staff-desktop {
+  border: none;
+  padding: 0 2px;
+}
+.site-header .staff-link svg {
+  width: 19px;
+  height: 19px;
 }
 .header-actions .logout {
   margin-left: -20px;
@@ -504,7 +543,8 @@ strong {
   position: relative;
 }
 .dialog-title {
-  font-size: 29px;
+  font-size: 28px;
+  font-weight: 700;
   padding-right: 35px;
   letter-spacing: -0.7px;
   line-height: 1.2;
@@ -665,7 +705,7 @@ strong {
   margin-bottom: 10px;
 }
 .booking-summary h3 {
-  font: 24px/1.2 var(--serif);
+  font: 650 23px/1.2 var(--font);
   margin-bottom: 12px;
   letter-spacing: -0.5px;
 }
@@ -682,7 +722,7 @@ strong {
 .booking-summary .price {
   display: block;
   font-size: 27px;
-  font-family: var(--serif);
+  font-family: var(--font);
   font-weight: 400;
   margin-top: 2px;
   margin-bottom: 8px;
@@ -716,7 +756,7 @@ strong {
   margin-top: 30px;
 }
 .booking-controls .btn {
-  font-size: 12px;
+  font-size: 14px;
   padding: 13px 18px;
 }
 .security-note {
@@ -848,7 +888,7 @@ strong {
 }
 .auth-form .btn {
   align-self: flex-start;
-  font-size: 12px;
+  font-size: 14px;
   margin-top: 5px;
 }
 .demo-code {
@@ -1197,7 +1237,7 @@ strong {
   color: #8b9c7d;
 }
 .workspace-header h1 {
-  font: 35px/1.2 var(--serif);
+  font: 670 33px/1.2 var(--font);
   margin-top: 8px;
   letter-spacing: -0.9px;
 }
@@ -1307,7 +1347,7 @@ strong {
   margin-bottom: 23px;
 }
 .panel h2 {
-  font: 22px var(--serif);
+  font: 630 22px var(--font);
   letter-spacing: -0.4px;
 }
 .panel-description {
@@ -1530,11 +1570,11 @@ td .text-button {
   color: #729459;
 }
 .value-panel h2 {
-  font: 20px/1.4 var(--serif);
+  font: 650 20px/1.4 var(--font);
   margin: 15px 0;
 }
 .value-panel > strong {
-  font: 35px var(--serif);
+  font: 670 33px var(--font);
 }
 .value-panel p {
   font-size: 11px;
@@ -2178,9 +2218,7 @@ td .text-button {
   .header-actions {
     gap: 8px;
   }
-  .staff-link > svg {
-    display: none;
-  }
+
   .header-inner > .logo {
     font-size: 25px;
   }
@@ -2192,15 +2230,6 @@ td .text-button {
   }
 }
 @media (max-width: 380px) {
-  .staff-link {
-    font-size: 0;
-    gap: 0;
-  }
-  .staff-link > svg {
-    display: block;
-    width: 17px;
-    height: 17px;
-  }
   .header-actions {
     gap: 10px;
   }
@@ -2288,5 +2317,58 @@ td small,
   }
   .success-dialog .booking-summary {
     display: block;
+  }
+}
+
+@media (max-width: 1150px) {
+  .site-header .header-actions {
+    gap: 12px;
+  }
+  .site-header .staff-link {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  .site-header .header-inner {
+    gap: 12px;
+  }
+}
+@media (max-width: 1050px) {
+  .site-header .staff-link.staff-desktop {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .site-header .staff-link {
+    font-size: 0;
+    gap: 0;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .site-header .staff-link svg {
+    height: 21px;
+    width: 21px;
+  }
+  .site-header .language button {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  .site-header .header-actions {
+    gap: 8px;
+  }
+}
+@media (max-width: 360px) {
+  .site-header .header-inner {
+    gap: 4px;
+  }
+  .site-header .header-actions {
+    gap: 4px;
+  }
+  .site-header .header-inner > .logo {
+    font-size: 21px;
+  }
+  .site-header .logo-symbol {
+    margin-right: 2px;
   }
 }

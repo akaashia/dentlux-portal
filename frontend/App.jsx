@@ -1,6 +1,10 @@
 import Clinic from './Clinic';
 import { useEffect, useState } from 'react';
 import {
+  UserRound,
+  BriefcaseMedical,
+  CalendarPlus,
+  ShieldCheck,
   ArrowUpRight,
   ArrowRight,
   MapPin,
@@ -232,7 +236,11 @@ export default function App() {
                         user.role === 'patient' ? (location.hash = 'account') : setWorkspace(true)
                       }
                     >
-                      <LayoutDashboard size={15} />
+                      {user.role === 'patient' ? (
+                        <UserRound size={19} />
+                      ) : (
+                        <LayoutDashboard size={19} />
+                      )}
                       {user.role === 'patient' ? t.patientAccount : t.workspace}
                     </button>
                     <button className="icon-button logout" onClick={logout} aria-label={t.logout}>
@@ -247,7 +255,7 @@ export default function App() {
                         aria-label={t.signIn}
                         onClick={() => setLogin('patient')}
                       >
-                        <LayoutDashboard size={15} />
+                        <UserRound size={19} />
                         {t.signIn}
                       </button>
                     )}
@@ -259,8 +267,12 @@ export default function App() {
                         setLoginError('');
                       }}
                     >
+                      {catalog?.telegramOtp ? (
+                        <UserRound size={19} />
+                      ) : (
+                        <BriefcaseMedical size={18} />
+                      )}
                       {catalog?.telegramOtp ? t.signIn : t.staff}
-                      <ArrowUpRight size={14} />
                     </button>
                   </>
                 )}
@@ -336,8 +348,8 @@ export default function App() {
               {t.copyright} · {new Date().getFullYear()}
             </span>
             <button className="text-button" onClick={() => setPrivacy(true)}>
+              <ShieldCheck size={16} />
               {t.privacy}
-              <ArrowUpRight size={14} />
             </button>
           </footer>
           {catalog?.assistantAvailable && <Assistant onBook={() => setBooking({})} />}
@@ -393,6 +405,7 @@ export default function App() {
                 </Button>
               )}
               <Button variant="secondary" onClick={logout}>
+                <LogOut size={18} />
                 {t.logout}
               </Button>
             </div>
@@ -417,6 +430,7 @@ export default function App() {
                   setLoginError('');
                 }}
               >
+                <BriefcaseMedical size={17} />
                 {t.staff}
               </button>
             </>
@@ -484,8 +498,8 @@ export default function App() {
               setProfile(null);
             }}
           >
+            <CalendarPlus size={19} />
             {t.book}
-            <ArrowRight size={16} />
           </Button>
         </Dialog>
       )}

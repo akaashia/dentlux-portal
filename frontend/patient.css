@@ -51,13 +51,13 @@
 .pc h2,
 .pc h3 {
   margin: 0;
-  font-family: var(--serif);
-  font-weight: 400;
+  font-family: var(--font);
+  font-weight: 675;
   line-height: 1.14;
   letter-spacing: -0.025em;
 }
 .pc h1 {
-  font-size: clamp(2.1rem, 4vw, 3.5rem);
+  font-size: clamp(1.8rem, 3.5vw, 3rem);
   margin-top: 7px;
 }
 .pc h2 {
@@ -89,11 +89,11 @@
   color: white;
   display: grid;
   place-items: center;
-  font: 1.6rem var(--serif);
+  font: 675 1.45rem var(--font);
   margin-bottom: 18px;
 }
 .pc-panel h2 {
-  font-size: 1.65rem;
+  font-size: 1.45rem;
 }
 .pc-panel p,
 .pc small,
@@ -122,7 +122,7 @@
 }
 .pc-stats strong {
   display: block;
-  font: 2rem var(--serif);
+  font: 680 1.9rem var(--font);
 }
 .pc-list nav {
   margin: 16px 0 22px;
@@ -152,7 +152,7 @@
 }
 .pc-visit h3 {
   margin: 20px 0 12px;
-  font-size: clamp(1.5rem, 2.7vw, 2rem);
+  font-size: clamp(1.28rem, 2.2vw, 1.72rem);
 }
 .pc-when,
 .pc-actions {
