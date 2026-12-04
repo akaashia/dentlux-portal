@@ -92,6 +92,7 @@ export async function migrate(db) {
       [1, '001-initial.sql'],
       [3, '003-telegram-otp.sql'],
       [4, '004-telegram-login.sql'],
+      [5, '005-patients.sql'],
     ]) {
       const sql = readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8');
       // Portable statements in these files do not contain embedded semicolons.

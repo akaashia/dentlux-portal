@@ -1,3 +1,4 @@
+import { notice } from './telegram-visits.mjs';
 import { randomBytes } from 'node:crypto';
 import { audit, HttpError } from './booking.mjs';
 import { handleTelegramOtp } from './telegram-otp.mjs';
@@ -79,7 +80,12 @@ export async function processOutbox(db, config, crypto, now = new Date()) {
     const [booking] = await db.query('SELECT * FROM bookings WHERE id=$1', [
       notification.booking_id,
     ]);
-    if (!booking?.notify || booking.status !== 'scheduled') {
+    const kind = notification.kind.split(':')[0];
+    if (
+      !booking?.notify ||
+      booking.status !== (kind === 'cancelled' ? 'cancelled' : 'scheduled') ||
+      (kind !== 'cancelled' && Date.parse(booking.date + 'T' + booking.time + ':00+05:00') <= +now)
+    ) {
       await db.query("UPDATE notifications SET status='cancelled',lease_until=NULL WHERE id=$1", [
         notification.id,
       ]);
@@ -91,14 +97,18 @@ export async function processOutbox(db, config, crypto, now = new Date()) {
       if (notification.channel === 'sms')
         status = await sendSms(config, crypto.decrypt(booking.phone_enc), text, notification.id);
       else if (config.telegramToken) {
-        const [link] = await db.query('SELECT chat_id_enc FROM telegram_links WHERE user_id=$1', [
-          booking.patient_id,
-        ]);
+        const [link] = await db.query(
+          'SELECT l.chat_id_enc,p.locale FROM telegram_links l LEFT JOIN patient_profiles p ON p.user_id=l.user_id WHERE l.user_id=$1',
+          [booking.patient_id],
+        );
         if (!link) throw new Error('TELEGRAM_UNLINKED');
-        const purpose = notification.kind.startsWith('reminder:')
-          ? 'Напоминание о приёме'
-          : 'Запись подтверждена';
-        await sendTelegram(config, crypto.decrypt(link.chat_id_enc), `${purpose}\n${text}`);
+        const message = notice(booking, link.locale || 'ru', kind);
+        await sendTelegram(
+          config,
+          crypto.decrypt(link.chat_id_enc),
+          message.text,
+          message.reply_markup,
+        );
         status = 'sent';
       } else if (!config.demo) throw new Error('TELEGRAM_UNAVAILABLE');
       await db.query(
@@ -149,7 +159,7 @@ export async function linkTelegramAccount(db, crypto, rawToken, chatId) {
   });
 }
 
-export async function handleTelegramUpdate(db, config, crypto, update, call, limit) {
+export async function handleTelegramUpdate(db, config, crypto, update, call, limit, changed) {
   const m = update.message;
   if (m?.chat?.type === 'private' && Number.isSafeInteger(m.chat.id) && m.from?.id === m.chat.id) {
     const locale = m.from.language_code?.startsWith('kk') ? 'kk' : 'ru';
@@ -189,10 +199,10 @@ export async function handleTelegramUpdate(db, config, crypto, update, call, lim
       return;
     }
   }
-  await handleBotMenu(db, config, crypto, update, call, limit);
+  await handleBotMenu(db, config, crypto, update, call, limit, changed);
 }
 
-export function startWorkers(db, config, crypto) {
+export function startWorkers(db, config, crypto, changed) {
   let running = false,
     stopped = false,
     offset = 0;
@@ -205,6 +215,9 @@ export function startWorkers(db, config, crypto) {
     running = true;
     try {
       await processOutbox(db, config, crypto);
+      await db.query('DELETE FROM telegram_dialogs WHERE expires_at<$1', [
+        new Date().toISOString(),
+      ]);
       await db.query('DELETE FROM sessions WHERE expires_at<$1', [new Date().toISOString()]);
       await db.query('DELETE FROM otp_challenges WHERE expires_at<$1', [
         new Date(Date.now() - 86400000).toISOString(),
@@ -239,7 +252,7 @@ export function startWorkers(db, config, crypto) {
         });
         for (const update of updates) {
           try {
-            await handleTelegramUpdate(db, config, crypto, update, call, limit);
+            await handleTelegramUpdate(db, config, crypto, update, call, limit, changed);
           } catch (error) {
             if (![400, 403].includes(error.telegramStatus)) throw error;
           }

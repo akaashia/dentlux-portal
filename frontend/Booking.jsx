@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
+  BellOff,
+  LogOut,
+  CalendarCheck,
   ArrowRight,
   ArrowLeft,
   Check,
@@ -10,7 +13,7 @@ import {
   ShieldCheck,
   Printer,
 } from 'lucide-react';
-import { useLocale } from './i18n';
+import { useLocale, clinicDate } from './i18n';
 import { api, localDate, downloadCalendar } from './api';
 import { Dialog, Button, Avatar, DateSlots, PhoneAuth, ErrorMessage } from './components';
 import TelegramLogin from './TelegramLogin';
@@ -32,9 +35,9 @@ export default function Booking({
       catalog.doctors.find((d) => d.services.includes(initial?.serviceId || catalog.services[0].id))
         .id,
   );
-  const [date, setDate] = useState(localDate()),
-    [time, setTime] = useState(''),
-    [step, setStep] = useState(0);
+  const [date, setDate] = useState(initial?.date || localDate()),
+    [time, setTime] = useState(initial?.time || ''),
+    [step, setStep] = useState(initial?.date ? 1 : 0);
   const [name, setName] = useState(''),
     [consent, setConsent] = useState(false),
     [notify, setNotify] = useState(true);
@@ -43,6 +46,9 @@ export default function Booking({
     [booking, setBooking] = useState(null);
   const service = catalog.services.find((s) => s.id === serviceId),
     doctor = catalog.doctors.find((d) => d.id === doctorId);
+  useEffect(() => {
+    if (user?.role === 'patient' && user.name && user.name !== 'Пациент') setName(user.name);
+  }, [user?.id, user?.name, user?.role]);
   function changeService(id) {
     setServiceId(id);
     setTime('');
@@ -60,6 +66,7 @@ export default function Booking({
           body: { serviceId, doctorId, date, time, name, consent, notify },
         }),
       );
+      if (user.name === 'Пациент' || !user.name) onUser({ ...user, name: name.trim() });
     } catch (e) {
       setError(e);
       if (e.code === 'SLOT_UNAVAILABLE') {
@@ -98,11 +105,7 @@ export default function Booking({
       {time && (
         <p className="summary-date">
           <CalendarDays size={16} />
-          {new Intl.DateTimeFormat(locale === 'ru' ? 'ru-RU' : 'kk-KZ', {
-            day: 'numeric',
-            month: 'long',
-            timeZone: 'Asia/Almaty',
-          }).format(new Date(`${date}T12:00:00+05:00`))}
+          {clinicDate(date, locale, { day: 'numeric', month: 'long' })}
           <span>· {time}</span>
         </p>
       )}
@@ -160,6 +163,7 @@ export default function Booking({
         </div>
         {notify && (
           <button className="text-button" disabled={busy} onClick={optOut}>
+            <BellOff size={17} />
             {t.notificationOff}
           </button>
         )}
@@ -247,6 +251,7 @@ export default function Booking({
                 <div className="notice">
                   <p>{t.patientOnly}</p>
                   <Button variant="secondary" onClick={onLogout}>
+                    <LogOut size={18} />
                     {t.logout}
                   </Button>
                 </div>
@@ -332,8 +337,8 @@ export default function Booking({
                 busy={busy}
                 disabled={!user || user.role !== 'patient' || !consent || name.trim().length < 2}
               >
+                <CalendarCheck size={19} />
                 {t.confirm}
-                <Check size={17} />
               </Button>
             )}
           </div>

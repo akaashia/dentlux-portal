@@ -1,3 +1,4 @@
+import { directory, greeting, patientAction } from './telegram-visits.mjs';
 import { addDays, getSlots, localDate } from './booking.mjs';
 import { doctors } from './catalog.mjs';
 import { deliverLinkedOtp } from './telegram-otp.mjs';
@@ -46,7 +47,12 @@ const words = {
     disable: 'Выключить уведомления',
     choose: 'Выберите врача, чтобы посмотреть ближайшее свободное время.',
     none: 'В ближайшие семь дней свободных мест нет.',
-    book: 'Записаться на сайте',
+    book: '📅 Записаться на приём',
+    profile: '👤 Профиль',
+    doctors: '🩺 Врачи',
+    services: '💰 Услуги',
+    contacts: '📍 Контакты',
+    language: '⚙️ Настройки',
     laptop: 'Форму записи можно открыть на компьютере, где запущен DentLux.',
     noLogin: 'Вход через Telegram сейчас выключен.',
     other: 'Выберите действие в меню ниже.',
@@ -84,7 +90,12 @@ const words = {
     disable: 'Хабарламаларды өшіру',
     choose: 'Бос уақытты көру үшін дәрігерді таңдаңыз.',
     none: 'Алдағы жеті күнде бос орын жоқ.',
-    book: 'Сайтта жазылу',
+    book: '📅 Қабылдауға жазылу',
+    profile: '👤 Профиль',
+    doctors: '🩺 Дәрігерлер',
+    services: '💰 Қызметтер',
+    contacts: '📍 Байланыс',
+    language: '⚙️ Баптаулар',
     laptop: 'Жазылу бетін DentLux іске қосылған компьютерде ашуға болады.',
     noLogin: 'Telegram арқылы кіру қазір өшірулі.',
     other: 'Төмендегі мәзірден әрекетті таңдаңыз.',
@@ -92,14 +103,32 @@ const words = {
 };
 
 export function botCommands(locale, loginEnabled) {
-  return ['menu', ...(loginEnabled ? ['login'] : []), 'bookings', 'slots', 'settings', 'help'].map(
-    (command) => ({ command, description: words[locale][command] }),
-  );
+  return [
+    'menu',
+    ...(loginEnabled ? ['login'] : []),
+    'bookings',
+    'slots',
+    'settings',
+    'book',
+    'doctors',
+    'services',
+    'contacts',
+    'profile',
+    'language',
+    'help',
+  ].map((command) => ({ command, description: words[locale][command] }));
 }
 export function mainKeyboard(locale, loginEnabled) {
   const t = words[locale];
   return {
-    keyboard: [[...(loginEnabled ? [t.login] : []), t.bookings], [t.slots, t.settings], [t.help]],
+    keyboard: [
+      [t.book],
+      [t.bookings, t.profile],
+      [t.doctors, t.services],
+      [t.slots, t.settings],
+      [t.contacts, t.language],
+      [...(loginEnabled ? [t.login] : []), t.help],
+    ],
     resize_keyboard: true,
     is_persistent: true,
   };
@@ -108,18 +137,31 @@ const inline = (...rows) => ({ inline_keyboard: rows });
 const button = (text, data) => ({ text, callback_data: data });
 const timeNow = () => new Date().toISOString();
 
-export async function handleBotMenu(db, config, crypto, update, call, limit) {
+export async function handleBotMenu(db, config, crypto, update, call, limit, changed) {
   const callback = update.callback_query;
   const message = callback?.message || update.message;
   const from = callback?.from || message?.from;
   const chat = message?.chat;
   if (chat?.type !== 'private' || !Number.isSafeInteger(chat.id) || chat.id !== from?.id) return;
-  const locale = from.language_code?.startsWith('kk') ? 'kk' : 'ru';
+  const hash = telegramChatHash(crypto, chat.id);
+  const [preference] = await db.query(
+    'SELECT p.locale FROM patient_profiles p JOIN telegram_identities i ON i.user_id=p.user_id WHERE i.chat_hash=$1',
+    [hash],
+  );
+  const locale = preference?.locale || (from.language_code?.startsWith('kk') ? 'kk' : 'ru');
   const t = words[locale],
     keyboard = mainKeyboard(locale, config.telegramOtp);
-  const hash = telegramChatHash(crypto, chat.id);
-  const send = (text, markup = keyboard) =>
-    call('sendMessage', { chat_id: chat.id, text, reply_markup: markup });
+  const send = async (text, markup = keyboard) => {
+    const payload = { chat_id: chat.id, text, reply_markup: markup };
+    if (callback && message.message_id && markup.inline_keyboard) {
+      try {
+        return await call('editMessageText', { ...payload, message_id: message.message_id });
+      } catch (e) {
+        if (e.telegramStatus !== 400) throw e;
+      }
+    }
+    return call('sendMessage', payload);
+  };
   const raw = message.text?.trim() || '';
   if (callback)
     await call('answerCallbackQuery', { callback_query_id: callback.id }).catch(() => {});
@@ -177,6 +219,12 @@ export async function handleBotMenu(db, config, crypto, update, call, limit) {
         call('sendMessage', { chat_id, text }),
       );
   }
+  if (action && !action.startsWith('f:'))
+    await db.query('DELETE FROM telegram_dialogs WHERE chat_hash=$1', [hash]);
+  if (action === 'menu')
+    return send(await greeting(db, crypto, await identityForChat(db, hash), locale, t));
+  if (['doctors', 'services', 'contacts'].includes(action))
+    return send(...directory(action, locale, t));
   if (action === 'login') {
     if (!config.telegramOtp) return send(t.noLogin);
     const url = new URL(config.publicUrl);
@@ -185,7 +233,15 @@ export async function handleBotMenu(db, config, crypto, update, call, limit) {
       return send(t.loginGuide, inline([{ text: t.login, url: url.href }]));
     return send(t.loginGuide + '\n' + url.href);
   }
-  if (action === 'help' || action === 'menu') return send(action === 'menu' ? t.welcome : t.guide);
+  if (action === 'help')
+    return send(
+      t.guide +
+        '\n' +
+        (locale === 'kk'
+          ? 'Қызметті, дәрігерді және уақытты таңдаңыз. Өзгерістерді тіркеуші растайды.'
+          : 'Выберите услугу, врача и время. Перенос и отмену подтверждает регистратор.'),
+      inline([button(t.book, 'book')], [button(t.menu, 'menu')]),
+    );
   if (action === 'slots') {
     return send(t.choose, inline(...doctors.map((d) => [button(d.name[locale], 'slots:' + d.id)])));
   }
@@ -207,12 +263,13 @@ export async function handleBotMenu(db, config, crypto, update, call, limit) {
               .join(', '),
         );
     }
-    const url = new URL(config.publicUrl);
-    url.hash = 'book=' + doctor.id;
-    const text = [doctor.name[locale] + ' · UTC+5', ...(lines.length ? lines : [t.none])];
-    if (url.protocol === 'https:')
-      return send(text.join('\n'), inline([{ text: t.book, url: url.href }]));
-    return send([...text, '', t.laptop, url.href].join('\n'));
+    return send(
+      [doctor.name[locale] + ' · UTC+5', ...(lines.length ? lines : [t.none])].join('\n'),
+      inline(
+        [button(t.book, 'book:' + doctor.id)],
+        [button(t.slots, 'slots'), button(t.menu, 'menu')],
+      ),
+    );
   }
   if (action?.startsWith('deny:')) {
     await db.query(
@@ -229,10 +286,17 @@ export async function handleBotMenu(db, config, crypto, update, call, limit) {
     );
   }
   const reviewId = /^review:([a-f0-9]{32})$/.exec(action || '')?.[1];
-  if (!reviewId && !['bookings', 'settings', 'enable', 'disable'].includes(action))
+  if (
+    !reviewId &&
+    action &&
+    !/^(book|bookings|profile|rename|language|lang|move|visit|cancel|settings|enable|disable|f)(:|$)/.test(
+      action,
+    )
+  )
     return send(t.other);
   if (reviewId && !config.telegramOtp) return send(t.noLogin);
   const user = await identityForChat(db, hash);
+  if (!user && !action) return send(t.other);
   if (!user) {
     await db.query(
       `INSERT INTO telegram_contact_prompts(chat_hash,action,expires_at) VALUES($1,$2,$3)
@@ -252,19 +316,14 @@ export async function handleBotMenu(db, config, crypto, update, call, limit) {
       inline([button(t.approve, 'approve:' + reviewId), button(t.deny, 'deny:' + reviewId)]),
     );
   }
-  if (action === 'bookings') {
-    const rows = await db.query(
-      "SELECT date,time,reference FROM bookings WHERE patient_id=$1 AND status='scheduled' AND date>=$2 ORDER BY date,time",
-      [user.id, localDate()],
-    );
-    const next = rows
-      .filter((b) => +new Date(b.date + 'T' + b.time + ':00+05:00') > Date.now())
-      .slice(0, 10);
-    return send(
-      next.length
-        ? [t.upcoming, ...next.map((b) => b.date + ' · ' + b.time + ' · ' + b.reference)].join('\n')
-        : t.empty,
-    );
+  if (!['settings', 'enable', 'disable'].includes(action)) {
+    const response = await patientAction(db, crypto, hash, action, raw, locale, t, send, changed);
+    if (response?.locale)
+      return send(
+        words[response.locale].welcome,
+        mainKeyboard(response.locale, config.telegramOtp),
+      );
+    return;
   }
   const setting = await db.transaction(async (tx) => {
     const current = await identityForChat(tx, hash);
@@ -279,6 +338,9 @@ export async function handleBotMenu(db, config, crypto, update, call, limit) {
   if (setting === null) return send(t.unavailable);
   return send(
     [setting ? t.on : t.off, t.note].join('\n'),
-    inline([setting ? button(t.disable, 'disable') : button(t.enable, 'enable')]),
+    inline(
+      [setting ? button(t.disable, 'disable') : button(t.enable, 'enable')],
+      [button(t.language, 'language'), button(t.menu, 'menu')],
+    ),
   );
 }

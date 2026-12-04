@@ -1,3 +1,4 @@
+import { patientRoutes, changeBooking, lockedVisit, serializeBooking } from './patient.mjs';
 import express from 'express';
 import { createLimiter } from './rate-limit.mjs';
 import path from 'node:path';
@@ -120,6 +121,7 @@ export function createApp(db, config, onAvailabilityChange = () => {}) {
   });
   app.use(authMiddleware(db, crypto));
   authRoutes(app, db, config, crypto, limit);
+  patientRoutes(app, db, crypto, onAvailabilityChange, limit);
   app.get('/api/me', (req, res) =>
     res.json({ user: req.user ? publicUser(req.user, crypto) : null }),
   );
@@ -212,59 +214,9 @@ export function createApp(db, config, onAvailabilityChange = () => {}) {
         expectedUpdatedAt: z.string(),
       })
       .parse(req.body);
-    const [existing] = await db.query('SELECT doctor_id FROM bookings WHERE id=$1', [
-      req.params.id,
-    ]);
-    if (!existing) throw new HttpError(404, 'BOOKING_NOT_FOUND');
-    const updated = await db.transaction(async (tx) => {
-      await lockDoctor(tx, existing.doctor_id);
-      const [booking] = await tx.query('SELECT * FROM bookings WHERE id=$1', [req.params.id]);
-      if (booking.updated_at !== input.expectedUpdatedAt) throw new HttpError(409, 'STALE_BOOKING');
-      const date = input.date || booking.date,
-        time = input.time || booking.time,
-        status = input.status || booking.status;
-      const moved = date !== booking.date || time !== booking.time;
-      if (Boolean(input.date) !== Boolean(input.time))
-        throw new HttpError(400, 'DATE_AND_TIME_REQUIRED');
-      if (moved && (booking.status !== 'scheduled' || status !== 'scheduled'))
-        throw new HttpError(400, 'CANNOT_RESCHEDULE');
-      if (moved || (booking.status === 'cancelled' && status !== 'cancelled')) {
-        const availability = await getSlots(tx, booking.doctor_id, date);
-        if (!availability.slots.some((s) => s.time === time && s.available))
-          throw new HttpError(409, 'SLOT_UNAVAILABLE');
-      }
-      const now = new Date(Math.max(Date.now(), +new Date(booking.updated_at) + 1)).toISOString();
-      await tx.query('UPDATE bookings SET status=$2,date=$3,time=$4,updated_at=$5 WHERE id=$1', [
-        booking.id,
-        status,
-        date,
-        time,
-        now,
-      ]);
-      await audit(
-        tx,
-        req.user.id,
-        moved ? 'booking.rescheduled' : 'booking.status_changed',
-        booking.id,
-        {
-          previousStatus: booking.status,
-          status,
-          previousDate: booking.date,
-          previousTime: booking.time,
-          date,
-          time,
-        },
-      );
-      const changed = { ...booking, status, date, time, updated_at: now };
-      if (moved || status !== 'scheduled')
-        await tx.query(
-          "UPDATE notifications SET status='cancelled' WHERE booking_id=$1 AND status IN ('pending','sending')",
-          [booking.id],
-        );
-      if (moved || (status === 'scheduled' && booking.status !== 'scheduled'))
-        await enqueueNotifications(tx, changed);
-      return changed;
-    });
+    const updated = await db.transaction(async (tx) =>
+      changeBooking(tx, req.user.id, await lockedVisit(tx, req.params.id), input),
+    );
     onAvailabilityChange();
     res.json(serializeBooking(updated, crypto));
   });
@@ -385,22 +337,4 @@ export function createApp(db, config, onAvailabilityChange = () => {}) {
     res.status(500).json({ error: 'INTERNAL_ERROR' });
   });
   return { app, crypto, registry, origins };
-}
-function serializeBooking(b, crypto) {
-  return {
-    id: b.id,
-    reference: b.reference,
-    patientId: b.patient_id,
-    doctorId: b.doctor_id,
-    serviceId: b.service_id,
-    date: b.date,
-    time: b.time,
-    name: crypto.decrypt(b.name_enc),
-    phone: crypto.decrypt(b.phone_enc),
-    status: b.status,
-    price: b.price,
-    notify: Boolean(b.notify),
-    createdAt: b.created_at,
-    updatedAt: b.updated_at,
-  };
 }

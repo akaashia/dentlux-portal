@@ -14,7 +14,7 @@ test('patient books, receptionist sees it and can change and undo status', async
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Ваша улыбка. Наша забота.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Стоматология в Астане' })).toBeVisible();
   await expect(page.getByText('Демонстрационная версия', { exact: true })).toHaveCount(0);
   const contacts = page.locator('#contacts');
   await expect(contacts.getByText('Ориентир', { exact: true })).toBeVisible();
@@ -30,7 +30,7 @@ test('patient books, receptionist sees it and can change and undo status', async
   await page.screenshot({ path: '.work/screenshots/desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Записаться на приём', exact: true }).first().click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading', { name: 'Время позаботиться о себе' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Запись на приём' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Продолжить', exact: true }).click();
   await dialog.getByLabel('Другая дата').fill(bookingDate);
   await dialog.getByRole('button', { name: '10:00', exact: true }).click();
@@ -146,10 +146,11 @@ test('Kazakh localization, mobile layout, empty day and keyboard dialog close', 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('button', { name: 'ҚАЗ', exact: true }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Сіздің күлкіңіз. Біздің қамқорлық.' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Астанадағы стоматология' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.locator('.clinic-times > span').first()).toHaveText(
+    /^(Дс|Сс|Ср|Бс|Жм|Сб|Жс), \d{1,2} [а-яәіңғүұқөһ]+$/u,
+  );
   await page.screenshot({ path: '.work/screenshots/mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'Қабылдауға жазылу', exact: true }).first().click();
   const dialog = page.getByRole('dialog');

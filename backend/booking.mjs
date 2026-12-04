@@ -94,7 +94,7 @@ export async function lockDoctor(tx, doctorId) {
   );
   if (!rows.length) throw new HttpError(404, 'DOCTOR_NOT_FOUND');
 }
-export async function enqueueNotifications(tx, booking) {
+export async function enqueueNotifications(tx, booking, event = 'confirmation') {
   if (!booking.notify || booking.status !== 'scheduled') return;
   const reminderAt = new Date(
     +new Date(`${booking.date}T${booking.time}:00+05:00`) - 2 * 3600000,
@@ -116,7 +116,14 @@ export async function enqueueNotifications(tx, booking) {
       await tx.query(
         `INSERT INTO notifications(id,booking_id,kind,channel,due_at) VALUES($1,$2,$3,'telegram',$4)
       ON CONFLICT(booking_id,kind,channel) DO NOTHING`,
-        [randomUUID(), booking.id, versionedKind, kind === 'confirmation' ? now : reminderAt],
+        [
+          randomUUID(),
+          booking.id,
+          kind === 'confirmation'
+            ? event + ':' + (booking.updated_at || booking.created_at)
+            : versionedKind,
+          kind === 'confirmation' ? now : reminderAt,
+        ],
       );
   }
 }
@@ -184,6 +191,12 @@ export async function createBookingInTransaction(tx, crypto, user, input) {
     date: data.date,
     time: data.time,
   });
+  if (crypto.decrypt(user.name_enc) === 'Пациент')
+    await tx.query('UPDATE users SET name_enc=$2 WHERE id=$1 AND name_enc=$3', [
+      user.id,
+      booking.name_enc,
+      user.name_enc,
+    ]);
   await enqueueNotifications(tx, booking);
   return {
     id: booking.id,

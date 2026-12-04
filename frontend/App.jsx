@@ -1,24 +1,21 @@
+import Clinic from './Clinic';
 import { useEffect, useState } from 'react';
 import {
+  UserRound,
+  BriefcaseMedical,
+  CalendarPlus,
+  ShieldCheck,
   ArrowUpRight,
   ArrowRight,
-  Heart,
-  ShieldCheck,
-  CalendarDays,
   MapPin,
   Clock3,
   Phone,
   Mail,
   Menu,
   X,
-  Sparkles,
-  Search,
-  Smile,
-  Stethoscope,
   Check,
   LogOut,
   LayoutDashboard,
-  Plus,
 } from 'lucide-react';
 import { LocaleContext, messages, errors } from './i18n';
 import { api } from './api';
@@ -28,7 +25,7 @@ import Booking from './Booking';
 import Workspace from './Workspace';
 import Assistant from './Assistant';
 import TelegramLogin from './TelegramLogin';
-import TelegramPreferences from './TelegramPreferences';
+import Patient from './Patient';
 
 function Logo() {
   return (
@@ -44,19 +41,9 @@ function Logo() {
         </svg>
       </span>
       Dent<span className="logo-light">Lux</span>
-      <i>✦</i>
     </a>
   );
 }
-const serviceIcons = {
-  search: Search,
-  sparkles: Sparkles,
-  tooth: Stethoscope,
-  smile: Smile,
-  shield: ShieldCheck,
-  heart: Heart,
-};
-
 function AreaMap({ location, locale, t }) {
   const { latitude, longitude, address } = location;
   const query = new URLSearchParams({
@@ -96,8 +83,7 @@ export default function App() {
     [privacy, setPrivacy] = useState(false),
     [profile, setProfile] = useState(null),
     [workspace, setWorkspace] = useState(false),
-    [menu, setMenu] = useState(false),
-    [category, setCategory] = useState('all');
+    [menu, setMenu] = useState(false);
   const [demoPhone, setDemoPhone] = useState(''),
     [loginError, setLoginError] = useState('');
   const [actionError, setActionError] = useState(null);
@@ -109,7 +95,7 @@ export default function App() {
     localStorage.setItem('dentlux-locale', safeLocale);
     document.documentElement.lang = safeLocale;
     document.title =
-      safeLocale === 'ru' ? 'DentLux — забота о вашей улыбке' : 'DentLux — күлкіңізге қамқорлық';
+      safeLocale === 'ru' ? 'DentLux · Стоматология в Астане' : 'DentLux · Астанадағы стоматология';
   }, [safeLocale]);
   useEffect(() => {
     let active = true;
@@ -154,10 +140,26 @@ export default function App() {
     window.addEventListener('hashchange', openBookingLink);
     return () => window.removeEventListener('hashchange', openBookingLink);
   }, [catalog]);
+  const [account, setAccount] = useState(location.hash === '#account');
+  useEffect(() => {
+    const sync = () => {
+      setAccount(location.hash === '#account');
+      if (location.hash === '#account') window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  function signedIn(u) {
+    setUser(u);
+    setLogin(false);
+    if (u.role === 'patient') location.hash = 'account';
+    else setWorkspace(true);
+  }
   async function logout() {
     clearSchedule();
     try {
       await api('/auth/logout', { method: 'POST', body: {} });
+      if (location.hash === '#account') location.hash = '';
       setUser(null);
       setLogin(false);
       setWorkspace(false);
@@ -169,8 +171,8 @@ export default function App() {
   const nav = () => (
     <>
       {[
-        ['services', t.navServices],
         ['doctors', t.navDoctors],
+        ['services', t.navServices],
         ['about', t.navAbout],
         ['contacts', t.navContacts],
       ].map(([id, label]) => (
@@ -187,7 +189,17 @@ export default function App() {
           <ErrorMessage error={actionError} />
         </div>
       )}
-      {workspace && user && catalog ? (
+      {account && user?.role === 'patient' && catalog ? (
+        <Patient
+          user={user}
+          onUser={setUser}
+          catalog={catalog}
+          setLocale={setLocale}
+          onBook={setBooking}
+          onLogout={logout}
+          logo={<Logo />}
+        />
+      ) : workspace && user && catalog ? (
         <Workspace
           key={user.id}
           catalog={catalog}
@@ -221,27 +233,48 @@ export default function App() {
                     <button
                       className="staff-link"
                       onClick={() =>
-                        user.role === 'patient' ? setLogin('patient') : setWorkspace(true)
+                        user.role === 'patient' ? (location.hash = 'account') : setWorkspace(true)
                       }
                     >
-                      <LayoutDashboard size={15} />
-                      {user.role === 'patient' ? t.signedIn : t.workspace}
+                      {user.role === 'patient' ? (
+                        <UserRound size={19} />
+                      ) : (
+                        <LayoutDashboard size={19} />
+                      )}
+                      {user.role === 'patient' ? t.patientAccount : t.workspace}
                     </button>
                     <button className="icon-button logout" onClick={logout} aria-label={t.logout}>
                       <LogOut size={17} />
                     </button>
                   </>
                 ) : (
-                  <button
-                    className="staff-link"
-                    onClick={() => {
-                      setLogin(catalog?.telegramOtp ? 'patient' : 'staff');
-                      setLoginError('');
-                    }}
-                  >
-                    {catalog?.telegramOtp ? t.signIn : t.staff}
-                    <ArrowUpRight size={14} />
-                  </button>
+                  <>
+                    {!catalog?.telegramOtp && (
+                      <button
+                        className="staff-link"
+                        aria-label={t.signIn}
+                        onClick={() => setLogin('patient')}
+                      >
+                        <UserRound size={19} />
+                        {t.signIn}
+                      </button>
+                    )}
+                    <button
+                      className={catalog?.telegramOtp ? 'staff-link' : 'staff-link staff-desktop'}
+                      aria-label={catalog?.telegramOtp ? t.signIn : t.staff}
+                      onClick={() => {
+                        setLogin(catalog?.telegramOtp ? 'patient' : 'staff');
+                        setLoginError('');
+                      }}
+                    >
+                      {catalog?.telegramOtp ? (
+                        <UserRound size={19} />
+                      ) : (
+                        <BriefcaseMedical size={18} />
+                      )}
+                      {catalog?.telegramOtp ? t.signIn : t.staff}
+                    </button>
+                  </>
                 )}
                 <button
                   className="icon-button menu-toggle"
@@ -267,244 +300,9 @@ export default function App() {
               </div>
             ) : (
               <>
-                <section className="hero container">
-                  <div className="hero-copy">
-                    <p className="eyebrow">
-                      <span />
-                      {t.eyebrow}
-                    </p>
-                    <h1>
-                      {t.hero1}
-                      <br />
-                      <em>{t.hero2}</em>
-                    </h1>
-                    <p className="hero-description">{t.heroText}</p>
-                    <div className="hero-buttons">
-                      <Button onClick={() => setBooking({})}>
-                        {t.book}
-                        <ArrowUpRight size={20} />
-                      </Button>
-                      <a className="hero-link" href="#doctors">
-                        {t.meetDoctors}
-                        <ArrowRight size={16} />
-                      </a>
-                    </div>
-                    <p className="hero-note">
-                      <Clock3 size={14} />
-                      {t.heroNote}
-                    </p>
-                    <div className="hero-facts">
-                      <div>
-                        <strong>
-                          8–12<span>+</span>
-                        </strong>
-                        <span>{t.years}</span>
-                      </div>
-                      <div>
-                        <strong>6</strong>
-                        <span>{t.directions}</span>
-                      </div>
-                      <div>
-                        <strong>24/7</strong>
-                        <span>{t.online}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="hero-visual">
-                    <div className="hero-image">
-                      <img
-                        src="/clinic.svg"
-                        alt={
-                          safeLocale === 'ru'
-                            ? 'Иллюстрация светлого стоматологического кабинета с зелёным креслом'
-                            : 'Жасыл креслосы бар жарық стоматологиялық кабинеттің иллюстрациясы'
-                        }
-                        fetchPriority="high"
-                      />
-                    </div>
-                    <div className="image-caption">
-                      <span className="status-dot" />
-                      DentLux · Astana
-                    </div>
-                    <div className="hero-badge">
-                      <span className="badge-heart">
-                        <Heart size={25} />
-                      </span>
-                      <span>
-                        <strong>{t.badgeTitle}</strong>
-                        <small>{t.badgeText}</small>
-                      </span>
-                      <Sparkles size={18} />
-                    </div>
-                    <span className="hero-sparkle" aria-hidden="true">
-                      ✳
-                    </span>
-                  </div>
-                </section>
-                <section id="about" className="care-section">
-                  <div className="container">
-                    <div className="care-heading">
-                      <div>
-                        <p className="eyebrow">{t.welcome}</p>
-                        <h2>{t.careTitle}</h2>
-                      </div>
-                      <p>{t.careText}</p>
-                    </div>
-                    <div className="care-grid">
-                      {[
-                        [Heart, t.care1, t.care1Text],
-                        [ShieldCheck, t.care2, t.care2Text],
-                        [CalendarDays, t.care3, t.care3Text],
-                      ].map(([Icon, title, text], i) => (
-                        <article key={i}>
-                          <span className="care-number">0{i + 1}</span>
-                          <Icon size={25} />
-                          <h3>{title}</h3>
-                          <p>{text}</p>
-                        </article>
-                      ))}
-                    </div>
-                  </div>
-                </section>
-                <section id="services" className="section container">
-                  <div className="section-heading">
-                    <div>
-                      <p className="eyebrow">{t.servicesEyebrow}</p>
-                      <h2>{t.servicesTitle}</h2>
-                    </div>
-                    <p>{t.servicesText}</p>
-                  </div>
-                  <div className="filters" role="group" aria-label={t.navServices}>
-                    {[
-                      'all',
-                      'diagnostics',
-                      'prevention',
-                      'therapy',
-                      'orthodontics',
-                      'surgery',
-                      'children',
-                    ].map((c) => (
-                      <button
-                        key={c}
-                        className={category === c ? 'active' : ''}
-                        aria-pressed={category === c}
-                        onClick={() => setCategory(c)}
-                      >
-                        {t[c]}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="service-grid">
-                    {catalog.services
-                      .filter((s) => category === 'all' || s.category === category)
-                      .map((s) => {
-                        const Icon = serviceIcons[s.icon] || Plus;
-                        return (
-                          <article className="service-card" key={s.id}>
-                            <div className="service-top">
-                              <span className="service-icon">
-                                <Icon size={26} strokeWidth={1.5} />
-                              </span>
-                              <span className="service-index">
-                                0{catalog.services.indexOf(s) + 1}
-                              </span>
-                            </div>
-                            <h3>{s.name[safeLocale]}</h3>
-                            <p>{s.description[safeLocale]}</p>
-                            <div className="service-bottom">
-                              <div>
-                                <strong>{s.price.toLocaleString(safeLocale)} ₸</strong>
-                                <small>{t.appointment}</small>
-                              </div>
-                              <button
-                                className="circle-button"
-                                aria-label={`${t.choose} — ${s.name[safeLocale]}`}
-                                onClick={() => setBooking({ serviceId: s.id })}
-                              >
-                                <ArrowUpRight size={22} />
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })}
-                  </div>
-                </section>
-                <section id="doctors" className="doctors-section">
-                  <div className="container">
-                    <div className="section-heading">
-                      <div>
-                        <p className="eyebrow">{t.doctorsEyebrow}</p>
-                        <h2>{t.doctorsTitle}</h2>
-                      </div>
-                      <p>{t.doctorsText}</p>
-                    </div>
-                    <div className="doctors-grid">
-                      {catalog.doctors.map((d) => (
-                        <article className="doctor-card" key={d.id}>
-                          <button
-                            className="portrait-button"
-                            onClick={() => setProfile(d)}
-                            aria-label={`${t.doctorAbout} — ${d.name[safeLocale]}`}
-                          >
-                            <Avatar doctor={d} />
-                            <span className="experience-tag">
-                              {d.experience} {t.experience}
-                            </span>
-                            <span className="portrait-arrow">
-                              <ArrowUpRight size={22} />
-                            </span>
-                          </button>
-                          <div className="doctor-info">
-                            <h3>{d.name[safeLocale]}</h3>
-                            <p>{d.specialty[safeLocale]}</p>
-                            <button
-                              className="text-button"
-                              onClick={() =>
-                                setBooking({ doctorId: d.id, serviceId: d.services[0] })
-                              }
-                            >
-                              {t.book}
-                              <ArrowRight size={16} />
-                            </button>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  </div>
-                </section>
-                <section className="container cta-wrap">
-                  <div className="cta">
-                    <div>
-                      <p className="eyebrow">DENTLUX · ASTANA</p>
-                      <h2>{t.ctaTitle}</h2>
-                      <p>{t.ctaText}</p>
-                      <Button variant="cream" onClick={() => setBooking({})}>
-                        {t.book}
-                        <ArrowUpRight size={20} />
-                      </Button>
-                    </div>
-                    <div className="cta-art" aria-hidden="true">
-                      <svg viewBox="0 0 200 200">
-                        <path
-                          d="M55 47c25-19 34 0 45 0s20-19 45 0c45 33-8 124-20 124-18 0-4-65-25-65s-7 65-25 65C63 171 10 80 55 47Z"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.4"
-                        />
-                        <path
-                          d="M41 36c32-25 45-1 59-1s27-24 59 1c57 43-10 156-27 156-22 0-5-82-32-82s-10 82-32 82C51 192-16 79 41 36Z"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth=".6"
-                        />
-                      </svg>
-                      <Sparkles size={36} />
-                    </div>
-                  </div>
-                </section>
+                <Clinic catalog={catalog} book={setBooking} profile={setProfile} />
                 <section id="contacts" className="container contact-section">
                   <div>
-                    <p className="eyebrow">DENTLUX · ASTANA</p>
                     <h2>{t.addressTitle}</h2>
                     <div className="contact-row">
                       <MapPin size={23} />
@@ -550,8 +348,8 @@ export default function App() {
               {t.copyright} · {new Date().getFullYear()}
             </span>
             <button className="text-button" onClick={() => setPrivacy(true)}>
+              <ShieldCheck size={16} />
               {t.privacy}
-              <ArrowUpRight size={14} />
             </button>
           </footer>
           {catalog?.assistantAvailable && <Assistant onBook={() => setBooking({})} />}
@@ -564,7 +362,10 @@ export default function App() {
           onUser={setUser}
           onLogout={logout}
           initial={booking}
-          onClose={() => setBooking(null)}
+          onClose={() => {
+            setBooking(null);
+            window.dispatchEvent(new Event('dentlux:availability'));
+          }}
           openPrivacy={() => setPrivacy(true)}
         />
       )}
@@ -585,12 +386,11 @@ export default function App() {
                   <Button
                     onClick={() => {
                       setLogin(false);
-                      setBooking({});
+                      location.hash = 'account';
                     }}
                   >
-                    {t.book}
+                    {t.patientAccount}
                   </Button>
-                  {catalog?.telegramAvailable && <TelegramPreferences />}
                 </>
               )}
               {user.role !== 'patient' && (
@@ -605,16 +405,23 @@ export default function App() {
                 </Button>
               )}
               <Button variant="secondary" onClick={logout}>
+                <LogOut size={18} />
                 {t.logout}
               </Button>
             </div>
           ) : login === 'patient' ? (
             <>
-              <TelegramLogin onUser={setUser} />
-              <details className="phone-alternative">
-                <summary>{t.loginByPhone}</summary>
-                <PhoneAuth onUser={setUser} demo={catalog?.demo} telegram />
-              </details>
+              {catalog?.telegramOtp ? (
+                <>
+                  <TelegramLogin onUser={signedIn} />
+                  <details className="phone-alternative">
+                    <summary>{t.loginByPhone}</summary>
+                    <PhoneAuth onUser={signedIn} demo={catalog?.demo} telegram />
+                  </details>
+                </>
+              ) : (
+                <PhoneAuth onUser={signedIn} demo={catalog?.demo} />
+              )}
               <button
                 type="button"
                 className="text-button"
@@ -623,6 +430,7 @@ export default function App() {
                   setLoginError('');
                 }}
               >
+                <BriefcaseMedical size={17} />
                 {t.staff}
               </button>
             </>
@@ -690,8 +498,8 @@ export default function App() {
               setProfile(null);
             }}
           >
+            <CalendarPlus size={19} />
             {t.book}
-            <ArrowRight size={16} />
           </Button>
         </Dialog>
       )}
