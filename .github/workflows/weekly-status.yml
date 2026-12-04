@@ -21,8 +21,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: python scripts/weekly_status.py --output-dir weekly-draft
+        run: python scripts/weekly_status.py --require-ai --output-dir weekly-draft
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: dentlux-weekly-draft
           path: weekly-draft/

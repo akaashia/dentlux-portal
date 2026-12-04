@@ -157,7 +157,10 @@ def main():
     parser.add_argument("--end", type=date.fromisoformat, help="Exclusive date in UTC+5")
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--model", default=os.getenv("OPENAI_MODEL", "gpt-5-mini"))
-    parser.add_argument("--template-only", action="store_true")
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--template-only", action="store_true")
+    mode_group.add_argument("--require-ai", action="store_true",
+                            help="Fail unless a model-generated draft was saved")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "reports" / "weekly")
     args = parser.parse_args()
     if args.snapshot:
@@ -186,6 +189,8 @@ def main():
     )
     (args.output_dir / f"{stem}.md").write_text(report(facts, mode, draft), encoding="utf-8")
     print(f"{stem}: {mode}")
+    if args.require_ai and mode != "gpt_draft":
+        parser.exit(1, f"No model-generated draft: {mode}. The fallback files were saved.\n")
 
 
 if __name__ == "__main__":

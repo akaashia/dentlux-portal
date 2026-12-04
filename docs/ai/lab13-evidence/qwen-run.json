@@ -1,0 +1,14 @@
+{
+  "created_at": "2026-12-04T12:22:55.298561+00:00",
+  "model": "dentlux-pm:qwen05",
+  "generation_seconds": {
+    "S1": 5.703,
+    "S2": 8.602
+  },
+  "automated_check_seconds": 0.013764600036665797,
+  "counts": {
+    "required_fact_rows": 14,
+    "missing_exact_value": 14,
+    "missing_citation": 14
+  }
+}

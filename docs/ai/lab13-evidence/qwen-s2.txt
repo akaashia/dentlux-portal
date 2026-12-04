@@ -1,0 +1,32 @@
+{
+  "sentences": [
+    {
+      "fact_id": "S2-F1",
+      "text": "Жаңа issue"
+    },
+    {
+      "fact_id": "S2-F2",
+      "text": "Жабылған issue"
+    },
+    {
+      "fact_id": "S2-F3",
+      "text": "Кезең соңында ашық issue"
+    },
+    {
+      "fact_id": "S2-F4",
+      "text": "14 күннен ескі ашық issue"
+    },
+    {
+      "fact_id": "S2-F5",
+      "text": "Жаңа PR"
+    },
+    {
+      "fact_id": "S2-F6",
+      "text": "Біріктірілген PR"
+    },
+    {
+      "fact_id": "S2-F7",
+      "text": "Кезең соңында ашық PR"
+    }
+  ]
+}
